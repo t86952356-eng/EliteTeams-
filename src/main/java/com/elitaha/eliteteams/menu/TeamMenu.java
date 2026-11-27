@@ -19,6 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class TeamMenu extends AbstractContainerMenu {
@@ -83,9 +84,10 @@ public class TeamMenu extends AbstractContainerMenu {
         ItemStack stack = new ItemStack(item);
         stack.set(DataComponents.ITEM_NAME, Component.literal(name).withStyle(color));
         if (!lore.isEmpty()) {
-            List<Component> lines = lore.stream()
-                    .map(line -> Component.literal(line).withStyle(ChatFormatting.GRAY))
-                    .toList();
+            List<Component> lines = new ArrayList<>();
+            for (String line : lore) {
+                lines.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
+            }
             stack.set(DataComponents.LORE, new ItemLore(lines));
         }
         return stack;
