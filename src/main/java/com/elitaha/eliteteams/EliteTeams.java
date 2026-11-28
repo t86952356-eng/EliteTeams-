@@ -2,6 +2,7 @@ package com.elitaha.eliteteams;
 
 import com.elitaha.eliteteams.command.EliteTeamsCommand;
 import com.elitaha.eliteteams.network.OpenTeamScreenPayload;
+import com.elitaha.eliteteams.team.TeamManager;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
