@@ -63,9 +63,9 @@ public final class ModernFont {
     private final Map<Long, Glyph> glyphs = new HashMap<>();
     private final Map<Integer, Metrics> metrics = new HashMap<>();
     // Shaped (Arabic) run cache: (size, runText) -> baked glyph image.
-    private final LinkedHashMap<Long, Glyph> shapedCache = new LinkedHashMap<>(16, 0.75F, true) {
+    private final LinkedHashMap<ShapedKey, Glyph> shapedCache = new LinkedHashMap<>(16, 0.75F, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<Long, Glyph> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<ShapedKey, Glyph> eldest) {
             return size() > SHAPED_CACHE_LIMIT;
         }
     };
@@ -296,8 +296,7 @@ public final class ModernFont {
      * whole run is rasterized as a single image in the atlas.
      */
     private Glyph shapedRun(String run, float size) {
-        int id = sizeKey(size);
-        long cacheKey = ((long) id << 32) | (run.hashCode() & 0xFFFFFFFFL);
+        ShapedKey cacheKey = new ShapedKey(sizeKey(size), run);
         Glyph cached = shapedCache.get(cacheKey);
         if (cached != null) {
             return cached;
@@ -731,6 +730,9 @@ public final class ModernFont {
     }
 
     private record GlyphVectorData(float minX, float minY, int width, int height) {
+    }
+
+    private record ShapedKey(int size, String run) {
     }
 
     private record Metrics(float ascent, float descent, float height) {
