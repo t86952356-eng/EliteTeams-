@@ -87,7 +87,7 @@ public class EliteTeams {
     private static void onServerStarted(ServerStartedEvent event) {
         server = event.getServer();
         EliteTeamsConfig.loadOrCreate(FMLPaths.CONFIGDIR.get());
-        java.nio.Path dataFolder = event.getServer().getWorldPath(LevelResource.ROOT).resolve("eliteteams");
+        java.nio.file.Path dataFolder = event.getServer().getWorldPath(LevelResource.ROOT).resolve("eliteteams");
         teamMessages = new TeamMessages(dataFolder.resolve("teams_messages.json"));
         teamMessages.load();
         teamManager = new TeamManager(dataFolder.resolve("teams.json"));

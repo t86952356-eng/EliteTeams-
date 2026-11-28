@@ -136,7 +136,7 @@ public class TeamCardButton extends AbstractWidget {
         graphics.enableScissor((int) x, (int) y, (int) (x + w), (int) (y + h));
         graphics.pose().pushPose();
         graphics.pose().translate(x + w * 0.5F, y + h * 0.5F, 0.0F);
-        graphics.pose().rotate(new Quaternionf().rotationZ((float) Math.toRadians(28.0)));
+        graphics.pose().mulPose(new Quaternionf().rotationZ((float) Math.toRadians(28.0)));
         float bandH = (w + h) * 1.5F;
         int coreColor = ModernButton.blend(0x00FFFFFF, 0x40FFFFFF, eased);
         ModernGraphics.fillRoundRect(graphics, localX - bandWidth * 0.5F,

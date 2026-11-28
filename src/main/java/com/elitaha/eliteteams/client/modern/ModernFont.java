@@ -61,7 +61,7 @@ public final class ModernFont {
     private final Font baseFont;
     private final Font arabicFont;
     private final Map<Long, Glyph> glyphs = new HashMap<>();
-    private final Map<Long, Metrics> metrics = new HashMap<>();
+    private final Map<Integer, Metrics> metrics = new HashMap<>();
     // Shaped (Arabic) run cache: (size, runText) -> baked glyph image.
     private final LinkedHashMap<Long, Glyph> shapedCache = new LinkedHashMap<>(16, 0.75F, true) {
         @Override
