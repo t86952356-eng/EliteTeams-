@@ -36,9 +36,9 @@ public class CreateTeamScreen extends EliteScreen {
 
         ModernEditBox nameEdit = new ModernEditBox(x + 24, y + 76, WIDTH - 48, 30)
                 .hint("Type a team name...")
-                .maxLength(24)
-                .onChange(() -> this.nameText = nameEdit.value());
+                .maxLength(24);
         nameEdit.setValue(this.nameText);
+        nameEdit.onChange(() -> this.nameText = nameEdit.value());
         this.addRenderableWidget(nameEdit);
         this.setInitialFocus(nameEdit);
 
