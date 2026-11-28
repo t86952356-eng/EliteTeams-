@@ -1,0 +1,148 @@
+package com.elitaha.eliteteams.client.modern;
+
+import net.minecraft.client.gui.GuiGraphics;
+
+/**
+ * Line icon set drawn with the modern capsule (rounded line) primitive,
+ * so every icon is smooth at any scale, matching the EliteTeams theme.
+ */
+public final class Icons {
+    private Icons() {
+    }
+
+    public enum Type {
+        PLUS,
+        ARROW_RIGHT,
+        ARROW_LEFT,
+        ENTER,
+        SEND,
+        CHECK,
+        CROSS,
+        PERSON,
+        PERSON_PLUS,
+        LOCK,
+        GLOBE,
+        EXIT,
+        CHAT,
+        CROWN
+    }
+
+    public static void draw(GuiGraphics graphics, Type type, float cx, float cy,
+                           float size, int color, float thickness) {
+        float half = size * 0.5F;
+        switch (type) {
+            case PLUS -> {
+                ModernGraphics.fillLine(graphics, cx - half * 0.55F, cy, cx + half * 0.55F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx, cy - half * 0.55F, cx, cy + half * 0.55F, thickness, color);
+            }
+            case ARROW_RIGHT -> {
+                ModernGraphics.fillLine(graphics, cx - half * 0.7F, cy, cx + half * 0.55F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.1F, cy - half * 0.45F, cx + half * 0.55F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.1F, cy + half * 0.45F, cx + half * 0.55F, cy, thickness, color);
+            }
+            case ARROW_LEFT -> {
+                ModernGraphics.fillLine(graphics, cx + half * 0.7F, cy, cx - half * 0.55F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.1F, cy - half * 0.45F, cx - half * 0.55F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.1F, cy + half * 0.45F, cx - half * 0.55F, cy, thickness, color);
+            }
+            case ENTER -> {
+                ModernGraphics.fillLine(graphics, cx - half * 0.6F, cy - half * 0.6F,
+                        cx - half * 0.6F, cy + half * 0.6F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.6F, cy, cx + half * 0.5F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.05F, cy - half * 0.4F, cx + half * 0.5F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.05F, cy + half * 0.4F, cx + half * 0.5F, cy, thickness, color);
+            }
+            case SEND -> {
+                ModernGraphics.fillLine(graphics, cx - half * 0.6F, cy - half * 0.55F,
+                        cx + half * 0.7F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.6F, cy + half * 0.55F,
+                        cx + half * 0.7F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.6F, cy - half * 0.55F,
+                        cx - half * 0.6F, cy + half * 0.55F, thickness, color);
+            }
+            case CHECK -> {
+                ModernGraphics.fillLine(graphics, cx - half * 0.55F, cy,
+                        cx - half * 0.15F, cy + half * 0.4F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.15F, cy + half * 0.4F,
+                        cx + half * 0.6F, cy - half * 0.45F, thickness, color);
+            }
+            case CROSS -> {
+                ModernGraphics.fillLine(graphics, cx - half * 0.45F, cy - half * 0.45F,
+                        cx + half * 0.45F, cy + half * 0.45F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.45F, cy - half * 0.45F,
+                        cx - half * 0.45F, cy + half * 0.45F, thickness, color);
+            }
+            case PERSON -> person(graphics, cx, cy, size * 0.95F, color, thickness);
+            case PERSON_PLUS -> {
+                person(graphics, cx - half * 0.2F, cy, size * 0.7F, color, thickness);
+                ModernGraphics.fillLine(graphics, cx + half * 0.35F, cy - half * 0.25F,
+                        cx + half * 0.35F, cy + half * 0.25F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.1F, cy,
+                        cx + half * 0.6F, cy, thickness, color);
+            }
+            case LOCK -> {
+                ModernGraphics.fillRoundRect(graphics, cx - half * 0.5F, cy - half * 0.05F,
+                        size * 0.5F, size * 0.55F, thickness * 1.4F, color);
+                polyline(graphics, thickness, color,
+                        cx - half * 0.3F, cy - half * 0.05F,
+                        cx - half * 0.3F, cy - half * 0.35F,
+                        cx - half * 0.12F, cy - half * 0.55F,
+                        cx + half * 0.12F, cy - half * 0.55F,
+                        cx + half * 0.3F, cy - half * 0.35F,
+                        cx + half * 0.3F, cy - half * 0.05F);
+            }
+            case GLOBE -> {
+                ModernGraphics.strokeRoundRect(graphics, cx - half * 0.7F, cy - half * 0.7F,
+                        size * 0.7F, size * 0.7F, half * 0.7F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.55F, cy, cx + half * 0.55F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx, cy - half * 0.5F, cx, cy + half * 0.5F, thickness, color);
+            }
+            case EXIT -> {
+                ModernGraphics.fillLine(graphics, cx - half * 0.7F, cy - half * 0.6F,
+                        cx - half * 0.7F, cy + half * 0.6F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.7F, cy - half * 0.6F,
+                        cx - half * 0.2F, cy - half * 0.6F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.7F, cy + half * 0.6F,
+                        cx - half * 0.2F, cy + half * 0.6F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.3F, cy, cx + half * 0.6F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.2F, cy - half * 0.35F,
+                        cx + half * 0.6F, cy, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.2F, cy + half * 0.35F,
+                        cx + half * 0.6F, cy, thickness, color);
+            }
+            case CHAT -> {
+                ModernGraphics.strokeRoundRect(graphics, cx - half * 0.75F, cy - half * 0.65F,
+                        size * 0.75F, size * 0.55F, half * 0.35F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.35F, cy + half * 0.45F,
+                        cx - half * 0.2F, cy + half * 0.75F, thickness, color);
+            }
+            case CROWN -> {
+                ModernGraphics.fillLine(graphics, cx - half * 0.6F, cy + half * 0.45F,
+                        cx + half * 0.6F, cy + half * 0.45F, thickness, color);
+                polyline(graphics, thickness, color,
+                        cx - half * 0.6F, cy + half * 0.45F,
+                        cx - half * 0.6F, cy - half * 0.35F,
+                        cx - half * 0.2F, cy + half * 0.05F,
+                        cx, cy - half * 0.5F,
+                        cx + half * 0.2F, cy + half * 0.05F,
+                        cx + half * 0.6F, cy - half * 0.35F,
+                        cx + half * 0.6F, cy + half * 0.45F);
+            }
+        }
+    }
+
+    private static void person(GuiGraphics graphics, float cx, float cy, float size,
+                               int color, float thickness) {
+        float half = size * 0.5F;
+        ModernGraphics.fillCircle(graphics, cx, cy - half * 0.4F, half * 0.32F, color);
+        ModernGraphics.fillLine(graphics, cx - half * 0.5F, cy + half * 0.55F,
+                cx + half * 0.5F, cy + half * 0.55F, half * 0.7F, color);
+    }
+
+    private static void polyline(GuiGraphics graphics, float thickness, int color, float... points) {
+        for (int i = 0; i + 3 < points.length; i += 2) {
+            ModernGraphics.fillLine(graphics, points[i], points[i + 1],
+                    points[i + 2], points[i + 3], thickness, color);
+        }
+    }
+}

@@ -1,0 +1,164 @@
+package com.elitaha.eliteteams.network;
+
+import com.elitaha.eliteteams.EliteTeams;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Server-to-client snapshot of everything an EliteTeams screen needs:
+ * either the full data of the player's team (members, chat history, join
+ * requests for the owner) or the list of all existing teams for players
+ * who are not in a team yet. Also carries a status message and the screen
+ * the client should open.
+ */
+public record TeamDataPayload(
+        int openScreen,
+        String status,
+        boolean hasTeam,
+        String teamName,
+        int teamColor,
+        boolean teamOpen,
+        boolean isOwner,
+        List<MemberEntry> members,
+        List<ChatEntry> messages,
+        List<RequestEntry> requests,
+        List<TeamEntry> teams
+) implements CustomPacketPayload {
+
+    public static final int OPEN_NONE = 0;
+    public static final int OPEN_MAIN = 1;
+    public static final int OPEN_CREATE = 2;
+    public static final int OPEN_CHAT = 3;
+    public static final int OPEN_JOIN = 4;
+
+    public record MemberEntry(String name, UUID id, boolean owner, boolean online) {
+    }
+
+    public record ChatEntry(String name, UUID id, boolean owner, String text) {
+    }
+
+    public record RequestEntry(String name, UUID id) {
+    }
+
+    public record TeamEntry(UUID id, String name, int color, boolean open, int members) {
+    }
+
+    public static final Type<TeamDataPayload> TYPE =
+            new Type<>(EliteTeams.id("team_data"));
+
+    public static final StreamCodec<ByteBuf, TeamDataPayload> STREAM_CODEC = new StreamCodec<>() {
+        @Override
+        public TeamDataPayload decode(ByteBuf buffer) {
+            int openScreen = buffer.readVarInt();
+            String status = TeamActionPayload.readSmallUtf(buffer);
+            boolean hasTeam = buffer.readBoolean();
+            String teamName = "";
+            int teamColor = 0;
+            boolean teamOpen = false;
+            boolean isOwner = false;
+            List<MemberEntry> members = List.of();
+            List<ChatEntry> messages = List.of();
+            List<RequestEntry> requests = List.of();
+            List<TeamEntry> teams = List.of();
+            if (hasTeam) {
+                teamName = TeamActionPayload.readSmallUtf(buffer);
+                teamColor = buffer.readInt();
+                teamOpen = buffer.readBoolean();
+                isOwner = buffer.readBoolean();
+                int memberCount = buffer.readVarInt();
+                List<MemberEntry> memberList = new ArrayList<>(memberCount);
+                for (int i = 0; i < memberCount; i++) {
+                    memberList.add(new MemberEntry(
+                            TeamActionPayload.readSmallUtf(buffer),
+                            TeamActionPayload.readUuid(buffer),
+                            buffer.readBoolean(),
+                            buffer.readBoolean()));
+                }
+                members = memberList;
+                int messageCount = buffer.readVarInt();
+                List<ChatEntry> messageList = new ArrayList<>(messageCount);
+                for (int i = 0; i < messageCount; i++) {
+                    messageList.add(new ChatEntry(
+                            TeamActionPayload.readSmallUtf(buffer),
+                            TeamActionPayload.readUuid(buffer),
+                            buffer.readBoolean(),
+                            TeamActionPayload.readSmallUtf(buffer)));
+                }
+                messages = messageList;
+                int requestCount = buffer.readVarInt();
+                List<RequestEntry> requestList = new ArrayList<>(requestCount);
+                for (int i = 0; i < requestCount; i++) {
+                    requestList.add(new RequestEntry(
+                            TeamActionPayload.readSmallUtf(buffer),
+                            TeamActionPayload.readUuid(buffer)));
+                }
+                requests = requestList;
+            } else {
+                int teamCount = buffer.readVarInt();
+                List<TeamEntry> teamList = new ArrayList<>(teamCount);
+                for (int i = 0; i < teamCount; i++) {
+                    teamList.add(new TeamEntry(
+                            TeamActionPayload.readUuid(buffer),
+                            TeamActionPayload.readSmallUtf(buffer),
+                            buffer.readInt(),
+                            buffer.readBoolean(),
+                            buffer.readVarInt()));
+                }
+                teams = teamList;
+            }
+            return new TeamDataPayload(openScreen, status, hasTeam, teamName, teamColor,
+                    teamOpen, isOwner, members, messages, requests, teams);
+        }
+
+        @Override
+        public void encode(ByteBuf buffer, TeamDataPayload payload) {
+            buffer.writeVarInt(payload.openScreen);
+            TeamActionPayload.writeSmallUtf(buffer, payload.status == null ? "" : payload.status);
+            buffer.writeBoolean(payload.hasTeam);
+            if (payload.hasTeam) {
+                TeamActionPayload.writeSmallUtf(buffer, payload.teamName);
+                buffer.writeInt(payload.teamColor);
+                buffer.writeBoolean(payload.teamOpen);
+                buffer.writeBoolean(payload.isOwner);
+                buffer.writeVarInt(payload.members.size());
+                for (MemberEntry entry : payload.members) {
+                    TeamActionPayload.writeSmallUtf(buffer, entry.name());
+                    TeamActionPayload.writeUuid(buffer, entry.id());
+                    buffer.writeBoolean(entry.owner());
+                    buffer.writeBoolean(entry.online());
+                }
+                buffer.writeVarInt(payload.messages.size());
+                for (ChatEntry entry : payload.messages) {
+                    TeamActionPayload.writeSmallUtf(buffer, entry.name());
+                    TeamActionPayload.writeUuid(buffer, entry.id());
+                    buffer.writeBoolean(entry.owner());
+                    TeamActionPayload.writeSmallUtf(buffer, entry.text());
+                }
+                buffer.writeVarInt(payload.requests.size());
+                for (RequestEntry entry : payload.requests) {
+                    TeamActionPayload.writeSmallUtf(buffer, entry.name());
+                    TeamActionPayload.writeUuid(buffer, entry.id());
+                }
+            } else {
+                buffer.writeVarInt(payload.teams.size());
+                for (TeamEntry entry : payload.teams) {
+                    TeamActionPayload.writeUuid(buffer, entry.id());
+                    TeamActionPayload.writeSmallUtf(buffer, entry.name());
+                    buffer.writeInt(entry.color());
+                    buffer.writeBoolean(entry.open());
+                    buffer.writeVarInt(entry.members());
+                }
+            }
+        }
+    };
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

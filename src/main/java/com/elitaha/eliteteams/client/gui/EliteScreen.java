@@ -1,0 +1,127 @@
+package com.elitaha.eliteteams.client.gui;
+
+import com.elitaha.eliteteams.client.modern.ModernFont;
+import com.elitaha.eliteteams.client.modern.ModernGraphics;
+import com.elitaha.eliteteams.client.modern.ModernTheme;
+import com.elitaha.eliteteams.client.widget.ModernButton;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+
+/**
+ * Base class of every EliteTeams screen: a large rounded dark panel with
+ * a smooth border, a dim background, a fading status line and shared
+ * helpers. All drawing goes through the modern (non-pixelated) system.
+ */
+public abstract class EliteScreen extends Screen {
+    protected final int panelWidth;
+    protected final int panelHeight;
+    protected int panelX;
+    protected int panelY;
+    private String status = "";
+    private int statusColor = ModernTheme.TEXT_DIM;
+    private long statusTime;
+    private float statusAlpha;
+
+    protected EliteScreen(Component title, int panelWidth, int panelHeight) {
+        super(title);
+        this.panelWidth = panelWidth;
+        this.panelHeight = panelHeight;
+    }
+
+    @Override
+    protected void init() {
+        this.panelX = (this.width - this.panelWidth) / 2;
+        this.panelY = (this.height - this.panelHeight) / 2;
+        layout();
+    }
+
+    /**
+     * Builds all widgets of the screen. Called on init and on rebuild.
+     */
+    protected abstract void layout();
+
+    /**
+     * Draws the static panel content (texts, custom drawings) below widgets.
+     */
+    protected void renderContent(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    }
+
+    protected void rebuild() {
+        this.clearWidgets();
+        layout();
+    }
+
+    /**
+     * Called when a fresh snapshot arrived from the server.
+     */
+    public void onDataUpdated() {
+        this.rebuild();
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.fill(0, 0, this.width, this.height, ModernTheme.DIM_OVERLAY);
+        ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
+                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL, ModernTheme.PANEL_BG);
+        ModernGraphics.strokeRoundRect(graphics, this.panelX + 1.0F, this.panelY + 1.0F,
+                this.panelWidth - 2.0F, this.panelHeight - 2.0F,
+                ModernTheme.RADIUS_PANEL - 1.0F, 1.5F, ModernTheme.STROKE);
+        renderContent(graphics, mouseX, mouseY, partialTick);
+        super.render(graphics, mouseX, mouseY, partialTick);
+        renderStatus(graphics);
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // the panel draws its own dim background
+    }
+
+    protected void renderStatus(GuiGraphics graphics) {
+        if (this.status.isEmpty()) {
+            return;
+        }
+        long age = System.currentTimeMillis() - this.statusTime;
+        float target = age > 3500L ? 0.0F : 1.0F;
+        this.statusAlpha = Mth.lerp(0.2F, this.statusAlpha, target);
+        if (this.statusAlpha < 0.02F) {
+            return;
+        }
+        int color = ModernButton.blend((this.statusColor & 0x00FFFFFF), this.statusColor, this.statusAlpha);
+        ModernFont font = ModernFont.get();
+        font.drawCentered(graphics, this.status,
+                this.panelX + this.panelWidth * 0.5F,
+                this.panelY + this.panelHeight - 26.0F,
+                ModernTheme.FONT_SMALL, color);
+    }
+
+    protected void showStatus(String text, int color) {
+        this.status = text;
+        this.statusColor = color;
+        this.statusTime = System.currentTimeMillis();
+        this.statusAlpha = 1.0F;
+    }
+
+    protected void drawTitle(GuiGraphics graphics, String title, String subtitle) {
+        ModernFont font = ModernFont.get();
+        float centerX = this.panelX + this.panelWidth * 0.5F;
+        font.drawCentered(graphics, title, centerX, this.panelY + 24.0F, ModernTheme.FONT_TITLE, ModernTheme.TEXT);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            font.drawCentered(graphics, subtitle, centerX, this.panelY + 42.0F,
+                    ModernTheme.FONT_SMALL, ModernTheme.TEXT_DIM);
+        }
+    }
+
+    protected void drawFooter(GuiGraphics graphics, String text) {
+        ModernFont.get().drawCentered(graphics, text,
+                this.panelX + this.panelWidth * 0.5F,
+                this.panelY + this.panelHeight - 12.0F,
+                ModernTheme.FONT_SMALL, ModernTheme.TEXT_HINT);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

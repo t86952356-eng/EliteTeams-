@@ -1,7 +1,9 @@
 package com.elitaha.eliteteams.command;
 
 import com.elitaha.eliteteams.team.TeamActions;
+import com.elitaha.eliteteams.team.TeamColors;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -25,19 +27,45 @@ public class EliteTeamsCommand {
                     TeamActions.openMenu(context.getSource().getPlayerOrException());
                     return 1;
                 })
+                .then(Commands.literal("menu")
+                        .executes(context -> {
+                            TeamActions.openMenu(context.getSource().getPlayerOrException());
+                            return 1;
+                        }))
                 .then(Commands.literal("create")
                         .executes(context -> {
-                            TeamActions.openNameInput(context.getSource().getPlayerOrException());
+                            TeamActions.openMenu(context.getSource().getPlayerOrException());
                             return 1;
                         })
-                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                        .then(Commands.argument("name", StringArgumentType.word())
                                 .executes(context -> {
                                     TeamActions.createTeam(
                                             context.getSource().getPlayerOrException(),
-                                            StringArgumentType.getString(context, "name")
-                                    );
+                                            StringArgumentType.getString(context, "name"),
+                                            3, false, false);
                                     return 1;
-                                })))
+                                })
+                                .then(Commands.argument("color", IntegerArgumentType.integer(0, TeamColors.COLORS.length - 1))
+                                        .executes(context -> {
+                                            TeamActions.createTeam(
+                                                    context.getSource().getPlayerOrException(),
+                                                    StringArgumentType.getString(context, "name"),
+                                                    IntegerArgumentType.getInteger(context, "color"),
+                                                    false, false);
+                                            return 1;
+                                        })
+                                        .then(Commands.argument("public", StringArgumentType.word())
+                                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                                        List.of("public", "private"), builder))
+                                                .executes(context -> {
+                                                    TeamActions.createTeam(
+                                                            context.getSource().getPlayerOrException(),
+                                                            StringArgumentType.getString(context, "name"),
+                                                            IntegerArgumentType.getInteger(context, "color"),
+                                                            "public".equalsIgnoreCase(StringArgumentType.getString(context, "public")),
+                                                            false);
+                                                    return 1;
+                                                })))))
                 .then(Commands.literal("invite")
                         .then(Commands.argument("player", StringArgumentType.word())
                                 .suggests(EliteTeamsCommand::suggestPlayerNames)

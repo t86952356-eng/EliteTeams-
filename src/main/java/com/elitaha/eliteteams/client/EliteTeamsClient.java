@@ -1,9 +1,7 @@
 package com.elitaha.eliteteams.client;
 
 import com.elitaha.eliteteams.EliteTeams;
-import com.elitaha.eliteteams.client.gui.TeamScreen;
-import com.elitaha.eliteteams.network.OpenTeamScreenPayload;
-import net.minecraft.client.Minecraft;
+import com.elitaha.eliteteams.network.TeamActionPayload;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -12,10 +10,12 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Client-only mod entry. Adds a "Teams" button to the vanilla inventory screen
- * that opens the EliteTeams menu.
+ * Client-only mod entry. Adds a "Teams" button to the vanilla inventory
+ * screen. Pressing it asks the server for fresh data, which opens the
+ * right modern screen (main menu or team chat).
  */
 @Mod(value = EliteTeams.MOD_ID, dist = Dist.CLIENT)
 public class EliteTeamsClient {
@@ -26,7 +26,7 @@ public class EliteTeamsClient {
                 return;
             }
             Button button = Button.builder(Component.literal("Teams"), pressed ->
-                            Minecraft.getInstance().setScreen(new TeamScreen(OpenTeamScreenPayload.PANEL_MAIN)))
+                            PacketDistributor.sendToServer(TeamActionPayload.menu()))
                     .bounds(screen.getGuiLeft() + screen.getXSize() - 42, screen.getGuiTop() + 4, 40, 14)
                     .tooltip(Tooltip.create(Component.literal("Open the EliteTeams menu")))
                     .build();

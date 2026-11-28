@@ -1,11 +1,14 @@
 package com.elitaha.eliteteams;
 
 import com.elitaha.eliteteams.command.EliteTeamsCommand;
-import com.elitaha.eliteteams.network.OpenTeamScreenPayload;
+import com.elitaha.eliteteams.network.TeamActionPayload;
+import com.elitaha.eliteteams.network.TeamChatPayload;
+import com.elitaha.eliteteams.network.TeamDataPayload;
+import com.elitaha.eliteteams.team.TeamActions;
 import com.elitaha.eliteteams.team.TeamManager;
 import com.mojang.logging.LogUtils;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.IEventBus;
@@ -24,6 +27,7 @@ public class EliteTeams {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     private static TeamManager teamManager;
+    private static MinecraftServer server;
 
     public EliteTeams(IEventBus modEventBus) {
         modEventBus.addListener(this::registerPayloads);
@@ -35,19 +39,31 @@ public class EliteTeams {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(
-                OpenTeamScreenPayload.TYPE,
-                OpenTeamScreenPayload.STREAM_CODEC,
+        var registrar = event.registrar("1");
+        registrar.playToServer(TeamActionPayload.TYPE, TeamActionPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        TeamActions.handleAction(player, payload);
+                    }
+                }));
+        registrar.playToClient(TeamDataPayload.TYPE, TeamDataPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() ->
-                        Minecraft.getInstance().setScreen(new com.elitaha.eliteteams.client.gui.TeamScreen(payload.panel())))
-        );
+                        com.elitaha.eliteteams.client.ClientPayloadHandlers.handleTeamData(payload)));
+        registrar.playToClient(TeamChatPayload.TYPE, TeamChatPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() ->
+                        com.elitaha.eliteteams.client.ClientPayloadHandlers.handleTeamChat(payload)));
     }
 
     public static TeamManager getTeamManager() {
         return teamManager;
     }
 
+    public static MinecraftServer getServer() {
+        return server;
+    }
+
     private static void onServerStarted(ServerStartedEvent event) {
+        server = event.getServer();
         teamManager = new TeamManager(event.getServer().getWorldPath(LevelResource.ROOT).resolve("eliteteams").resolve("teams.json"));
         teamManager.load();
         LOGGER.info("Loaded {} teams", teamManager.getTeamCount());
@@ -58,6 +74,7 @@ public class EliteTeams {
             teamManager.save();
             teamManager = null;
         }
+        server = null;
     }
 
     private static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {

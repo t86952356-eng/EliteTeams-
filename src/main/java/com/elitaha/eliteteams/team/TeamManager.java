@@ -12,6 +12,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -20,6 +21,7 @@ import java.util.UUID;
 public class TeamManager {
     public static final int NAME_MIN_LENGTH = 3;
     public static final int NAME_MAX_LENGTH = 24;
+    public static final int MAX_MEMBERS = 50;
     private static final String NAME_PATTERN = "^[A-Za-z0-9 _-]+$";
     private static final Logger LOGGER = EliteTeams.LOGGER;
 
@@ -50,6 +52,10 @@ public class TeamManager {
         return teamIdByNameLower.containsKey(name.toLowerCase(Locale.ROOT));
     }
 
+    public Collection<Team> getTeams() {
+        return teamsById.values();
+    }
+
     public TeamInvite getInvite(UUID playerId) {
         return invitesByPlayer.get(playerId);
     }
@@ -69,8 +75,9 @@ public class TeamManager {
                 && name.matches(NAME_PATTERN);
     }
 
-    public Team createTeam(UUID ownerId, String ownerName, String teamName) {
-        Team team = new Team(UUID.randomUUID(), teamName, ownerId, System.currentTimeMillis());
+    public Team createTeam(UUID ownerId, String ownerName, String teamName, int colorIndex, boolean open) {
+        Team team = new Team(UUID.randomUUID(), teamName, ownerId, System.currentTimeMillis(),
+                colorIndex, open);
         team.addMember(ownerId, ownerName);
         teamsById.put(team.getId(), team);
         teamIdByNameLower.put(teamName.toLowerCase(Locale.ROOT), team.getId());
