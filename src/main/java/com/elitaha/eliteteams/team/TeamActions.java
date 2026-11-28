@@ -165,7 +165,7 @@ public class TeamActions {
         createTeam(player, rawName, colorIndex, open, true);
     }
 
-    private static void createTeam(ServerPlayer player, String rawName, int colorIndex, boolean open,
+    public static void createTeam(ServerPlayer player, String rawName, int colorIndex, boolean open,
                                     boolean fromGui) {
         TeamManager manager = EliteTeams.getTeamManager();
         if (manager == null) {
