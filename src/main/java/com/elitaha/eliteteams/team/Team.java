@@ -17,8 +17,9 @@ import java.util.stream.Collectors;
 /**
  * A team. Owns its members and the pending join requests, and knows
  * whether it is public (instant join) or private (invite or approved
- * request required). Team chat history lives in its own file, see
- * {@link TeamMessages}.
+ * request required), whether friendly-fire PVP between its members is
+ * disabled, and whether it is locked against join requests. Team chat
+ * history lives in its own file, see {@link TeamMessages}.
  */
 public class Team {
     private final UUID id;
@@ -27,6 +28,8 @@ public class Team {
     private final long createdAt;
     private int colorIndex;
     private boolean open;
+    private boolean disablePvp;
+    private boolean requestsLocked;
     private final Set<UUID> members = new LinkedHashSet<>();
     private final Map<UUID, String> memberNames = new LinkedHashMap<>();
     private final List<JoinRequest> requests = new ArrayList<>();
@@ -35,12 +38,19 @@ public class Team {
     }
 
     public Team(UUID id, String name, UUID ownerId, long createdAt, int colorIndex, boolean open) {
+        this(id, name, ownerId, createdAt, colorIndex, open, true, false);
+    }
+
+    public Team(UUID id, String name, UUID ownerId, long createdAt, int colorIndex, boolean open,
+                boolean disablePvp, boolean requestsLocked) {
         this.id = id;
         this.name = name;
         this.ownerId = ownerId;
         this.createdAt = createdAt;
         this.colorIndex = colorIndex;
         this.open = open;
+        this.disablePvp = disablePvp;
+        this.requestsLocked = requestsLocked;
     }
 
     public UUID getId() {
@@ -87,6 +97,29 @@ public class Team {
 
     public void setOpen(boolean open) {
         this.open = open;
+    }
+
+    /**
+     * When true, members of this team cannot hurt each other.
+     */
+    public boolean isDisablePvp() {
+        return disablePvp;
+    }
+
+    public void setDisablePvp(boolean disablePvp) {
+        this.disablePvp = disablePvp;
+    }
+
+    /**
+     * When true, players cannot join this team and cannot send join
+     * requests to it (the owner can still invite players).
+     */
+    public boolean isRequestsLocked() {
+        return requestsLocked;
+    }
+
+    public void setRequestsLocked(boolean requestsLocked) {
+        this.requestsLocked = requestsLocked;
     }
 
     public Set<UUID> getMembers() {
@@ -154,6 +187,8 @@ public class Team {
         object.addProperty("createdAt", createdAt);
         object.addProperty("colorIndex", colorIndex);
         object.addProperty("open", open);
+        object.addProperty("disablePvp", disablePvp);
+        object.addProperty("requestsLocked", requestsLocked);
         JsonArray memberArray = new JsonArray();
         for (UUID memberId : members) {
             JsonObject entry = new JsonObject();
@@ -181,7 +216,9 @@ public class Team {
                 UUID.fromString(object.get("owner").getAsString()),
                 object.has("createdAt") ? object.get("createdAt").getAsLong() : 0L,
                 object.has("colorIndex") ? object.get("colorIndex").getAsInt() : 3,
-                object.has("open") && object.get("open").getAsBoolean()
+                object.has("open") && object.get("open").getAsBoolean(),
+                !object.has("disablePvp") || object.get("disablePvp").getAsBoolean(),
+                object.has("requestsLocked") && object.get("requestsLocked").getAsBoolean()
         );
         if (object.has("members")) {
             for (JsonElement element : object.getAsJsonArray("members")) {

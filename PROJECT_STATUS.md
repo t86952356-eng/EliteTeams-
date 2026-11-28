@@ -84,23 +84,23 @@
   - `network/TeamChatPayload.java` — S2C رسالة دردشة جديدة تُبث لكل الأعضاء المتصلين.
   - `client/ClientPayloadHandlers.java` — معالجات payloads على العميل.
   - `client/EliteTeamsClient.java` — زر "Teams" في الإنفنتوري.
-  - `client/gui/EliteScreen.java` — القاعدة: **الحجم الديناميكي** (design size → uiScale حسب النافذة، ModernTheme.setScale) + لوحة دائرية داكنة + dim + سطر حالة + drawTitle/drawFooter + ui() helper.
-  - `client/gui/TeamScreen.java` — القائمة الرئيسية العريضة (840×420 تصميمي): بطاقتا CreateTeam وJoinTeam **بصف واحد** بأنميشنات hover.
-  - `client/gui/CreateTeamScreen.java` — 640×420: حقل الاسم + شبكة 20 لوناً (10×2) + مفتاح Public + زر الإنشاء.
-  - `client/gui/TeamChatScreen.java` — شاشة الفريق الرئيسية العريضة (860×440): **قسم أعضاء يسار** (وجه مربع مؤطر + نقطة اتصال + اسم ورتبة + ساعات وقفزات + تمرير) + شريط تنقل سفلي (Profile/Settings) + **دردشة يمين** ببطاقات رسائل ديناميكية الحجم (خلفية بحسب طول الرسالة والتفاف كامل) + مربع كتابة + زر Requests للمالك مع شارة + زر Leave يفتح تأكيداً.
-  - `client/gui/JoinTeamScreen.java` — 640×420: قائمة الفرق (اسم بلون + نوع + n/max) مع تمييز الفرق الممتلئة "Full" بلون أحمر وغير قابلة للنقر.
+  - `client/gui/EliteScreen.java` — القاعدة: **الحجم الديناميكي** (design size → uiScale حسب النافذة، ModernTheme.setScale) + لوحة مقوسة داكنة (أو وضع عائم بلا لوحة panelless مثل القائمة الرئيسية) + dim + سطر حالة + drawTitle/drawFooter + ui() helper.
+  - `client/gui/TeamScreen.java` — القائمة الرئيسية **العائمة بدون خلفية** (440×260 تصميمي): بطاقتا CreateTeam وJoinTeam صغيرتين (160×72) بفراغ 16 بأنميشنات hover + سطر إحصائيات اللاعب الحية.
+  - `client/gui/CreateTeamScreen.java` — 640×440: حقل الاسم (أولاً) + خيار ColorName (قائمة منسدلة) + Public + Disable PVP (مفعل افتراضياً) + Lock Requests (معطل افتراضياً) + زر الإنشاء.
+  - `client/gui/TeamChatScreen.java` — شاشة الفريق الرئيسية العريضة (860×440): اسم الفريق ونوعه وعدد الأعضاء **أعلى اليسار** + **قسم أعضاء يسار** (بطاقة لكل عضو: وجه 36px + نقطة اتصال + الاسم والرتبة بين قوسين + الساعات والقفزات تحته مباشرة + تمرير) + شريط تنقل سفلي ثلاثي (**Profile بوجه اللاعب / Settings / Invite** — Settings وInvite معتّمان للعضو العادي) + **دردشة يمين** ببطاقات رسائل ديناميكية الحجم (خلفية بحسب طول الرسالة والتفاف كامل) + مربع كتابة + زر Requests للمالك مع شارة + زر Leave يفتح تأكيداً.
+  - `client/gui/JoinTeamScreen.java` — 640×420: قائمة الفرق (اسم بلون + نوع + n/max) مع تمييز الفرق الممتلئة "Full" والمقفلة "Locked" وغير القابلة للنقر.
   - `client/gui/JoinRequestsScreen.java` — 560×420 (للمالك): قبول/رفض.
-  - `client/gui/TeamSettingsScreen.java` — 640×420 (للمالك فقط): تغيير الاسم واللون والنوع العام/الخاص + حفظ (ACTION_UPDATE).
+  - `client/gui/TeamSettingsScreen.java` — 640×440 (للمالك فقط): تغيير الاسم + ColorName + النوع العام/الخاص + Disable PVP + Lock Requests + حفظ (ACTION_UPDATE).
   - `client/gui/ConfirmLeaveScreen.java` — 420×240: تحذير الخروج (نقل ملكية/حذف الفريق حسب الحالة) مع اسم العضو الأكثر نشاطاً.
   - `client/gui/ProfileScreen.java` — 480×360: بروفايل عضو فارغ حالياً (وجه + اسم + "coming soon") — سيتطور مستقبلاً.
-  - `client/gui/ProfileNavButton.java` — زر التنقل Profile (وجه اللاعب نفسه + caption).
+  - `client/gui/InviteScreen.java` — شاشة الدعوات (560×380): المتصلون القابلون للدعوة بالنقر.
   - `client/gui/FaceRenderer.java` — رسم وجه السكن **مربعاً مؤطراً** بتقوس بسيط (يصلح مشكلة المجهر) + نقطة الاتصال.
   - `client/gui/ClientTeamState.java` — كاش client-side (أعضاء بساعات وقفزات + maxMembers + حد 50 رسالة).
   - `client/modern/ModernFont.java` — **نظام الخط المزدوج**: Inter للاتيني + Noto Sans Arabic للعربي مع تشكيل (shaping) عبر layoutGlyphVector وRTL — انظر القسم ④-ثانياً.
   - `client/modern/ModernGraphics.java`, `ModernTheme.java` (اللوان + scale + fs()), `Icons.java` (+GEAR ترس).
-  - `client/widget/ModernButton.java` (أحجام fs + سماكة أيقونة) — `ModernEditBox.java` (قص scissor + تمرير المؤشر) — `ModernToggleButton.java` — `ColorSwatch.java` — `TeamCardButton.java` (أنميشن hover: تكبير سلس + fill 20% + لمعان قطري) — `TeamListEntry.java` (n/max + شارة Full).
+  - `client/widget/ModernButton.java` (أحجام fs + سماكة أيقونة) — `ModernEditBox.java` (قص scissor + تمرير المؤشر) — `ModernToggleButton.java` (+أيقونة اختيارية) — `ColorSwatch.java` — `ColorNameOption.java` (خيار ColorName مع قائمة منسدلة 5×4) — `TeamCardButton.java` (أنميشن hover + قص لمعان دقيق) — `NavButton.java` (زر تنقل: وجه اللاعب أو أيقونة + عنوان) — `TeamListEntry.java` (n/max + شارة Full/Locked).
 - **التخزين** (مجلد `world/eliteteams/` + مجلد `config/EliteTeams/`):
-  - `teams.json` — الفرق فقط (منظمة pretty JSON): id/name/owner/createdAt/colorIndex/open/members/requests.
+  - `teams.json` — الفرق فقط (منظمة pretty JSON): id/name/owner/createdAt/colorIndex/open/disablePvp/requestsLocked/members/requests.
   - `teams_messages.json` — رسائل كل فريق: {"teams": {teamId: {lastId, messages: [{id, sender, name, owner, time, text}]}}} بحد 50.
   - `player_stats.json` — إحصائيات اللاعبين: {players: [{uuid, name, playtimeMillis, jumps}]}.
   - `config/EliteTeams/service_config.json` — إعدادات السيرفر: {maxTeamMembers: 4}.
@@ -146,9 +146,9 @@ ModernFont.startsRtl(text)        // هل السطر يبدأ عربياً (أس
 - داخل الشاشة: `ui(offset)` لتحويل أي بعد تصميمي، `ModernTheme.fs(FONT_X)` لأي حجم خط، وضرب أحجام الأيقونات/sigma بـ uiScale.
 - الويجتس (ModernButton إلخ) تستخدم fs() داخلياً فلا تحتاج تعديلاً عند تغيير الشاشة.
 
-**الأيقونات** (`Icons.draw(g, Type, cx, cy, size, color, thickness)`): PLUS, ARROW_RIGHT, ARROW_LEFT, ENTER, SEND, CHECK, CROSS, PERSON, PERSON_PLUS, LOCK, GLOBE, EXIT, CHAT, CROWN, GEAR (ترس). لإضافة أيقونة: enum + حالة switch ترسم كبسولات — لا صور.
+**الأيقونات** (`Icons.draw(g, Type, cx, cy, size, color, thickness)`): PLUS, ARROW_RIGHT, ARROW_LEFT, ARROW_DOWN, ARROW_UP, ENTER, SEND, CHECK, CROSS, PERSON, PERSON_PLUS, LOCK, GLOBE, EXIT, CHAT, CROWN, GEAR (ترس), PENCIL, PALETTE, SHIELD, CLOCK. لإضافة أيقونة: enum + حالة switch ترسم كبسولات — لا صور.
 
-**الثيم** (`ModernTheme`): PANEL_BG/CARD_BG(+HOVER)/INPUT_BG/BUTTON_BG(+HOVER/PRESSED)/ACCENT(ذهبي)/ACCENT_BLUE/ACCENT_ORANGE(0xFFF97316)/ACCENT_SKY(0xFF38BDF8)/GREEN/RED/TEXT/TEXT_DIM/TEXT_HINT/RANK_OWNER(ذهبي)/RANK_MEMBER(رمادي)/ONLINE/OFFLINE/FACE_FRAME/STROKE/SCROLL_TRACK/SCROLL_THUMB + أنصاف الأقطار (RADIUS_PANEL=14/CARD=10/BUTTON=9/FIELD=8/SMALL=6) + أحجام الخطوط التصميمية (FONT_SMALL=9/TEXT=10/SUB=12/TITLE=15/BIG=18) + scale()/fs().
+**الثيم** (`ModernTheme`): PANEL_BG/CARD_BG(+HOVER)/INPUT_BG/BUTTON_BG(+HOVER/PRESSED)/ACCENT(ذهبي)/ACCENT_BLUE/ACCENT_ORANGE(0xFFF97316)/ACCENT_SKY(0xFF38BDF8)/GREEN/RED/TEXT/TEXT_DIM/TEXT_HINT/RANK_OWNER(ذهبي)/RANK_MEMBER(رمادي)/ONLINE/OFFLINE/FACE_FRAME/STROKE/SCROLL_TRACK/SCROLL_THUMB + أنصاف الأقطار التقوسية الكلاسيكية (RADIUS_PANEL=14 / CARD=10 / BUTTON=9 / FIELD=8 / SMALL=6 — تقوس ناعم في كل القوائم والأزرار والحقول والبطاقات) + أحجام الخطوط التصميمية (FONT_SMALL=9/TEXT=10/SUB=12/TITLE=15/BIG=18) + scale()/fs().
 
 **الويجتس الجاهزة** (`client/widget/`):
 - `ModernButton` — زر دائري hover سلس: `.accent()/.blue()/.colors(bg,hover,pressed).icon(Type).fontSize(n).iconThickness(f).cornerRadius(f).textColor(c)` (أحجام الخط تُحجّم داخلياً بـ fs).
@@ -205,11 +205,34 @@ ModernFont.startsRtl(text)        // هل السطر يبدأ عربياً (أس
 22. **(v1.3.0) NPE محتمل لو فشل تحميل الخط العربي**: كل مسارات التشكيل العربي محمية بـ `arabicFont == null` → fallback لخط اللعبة بدل الكراش.
 23. **(v1.3.0) ترتيب RunSplitter**: يجب قراءة علم arabic() قبل next() لأن next() يجهز علم المقطع التالي — خطأ ترتيب كلاسيكي عند بناء المقاطع يدوياً (splitSegments تحفظ العلم قبل الاستدعاء).
 24. **(v1.3.0) anon LinkedHashMap LRU**: استخدم override removeEldestEntry(Map.Entry<K,V>) مباشرة — لا حاجة لأنواع وسيطة.
-25. *(تُضاف أي مشاكل جديدة هنا في المهام القادمة)*
+25. **(v1.4.0) طبقة SDF تضيف 1.5 بكسل حول الشكل**: قصّ scissor بحساب ceil/floor داخلياً وإلا تخرج أطراف الشكل المائل (اللمعان) خارج الإطار حتى داخل scissor مستطيل.
+26. **(v1.4.0) اتجاه V لنسيج السكن معكوس داخل شيدر round_tex**: يمرر FaceRenderer مدى V معكوساً (16/64 أعلى ← 8/64 أسفل) وإلا يظهر الوجه مقلوباً رأسياً — نفس آلية blit الفانيلا لا تنطبق على شيدرنا المشتق.
+27. **(v1.4.0) فشل javac الصامت جزئياً**: عند وجود أخطاء AT وهمية يكتب javac بعض الكلاسات فقط — تحقق دائماً من عدد الكلاسات الناتج (71 كلاس لـ 39 ملفاً) وليس فقط رسالة النجاح.
+28. **(v1.4.0) جرة vanilla المعاد تسميتها ليست جرة البناء**: النيوفورج يضيف patches تفتح أعضاء محميين (getGuiLeft/getGuiTop/getXSize/getYSize على AbstractContainerScreen)؛ للتحقق المحلي نرقّع نسخة محلية بالـ ASM (scripts/PatchMc.java) والنسخة المرقعة للتجميع فقط ولا تُشحن أبداً.
+29. **(v1.4.0) عرض القيمة المجمدة يُقرأ كانزيار قيمة**: عداد الساعات المتجمد بين الـ snapshots كان يبدو "يترست" — العدادات الحية تعالج هذا بلا شبكة إضافية (elapsed = client now - snapshot time للمتصلين فقط).
+30. *(تُضاف أي مشاكل جديدة هنا في المهام القادمة)*
 
 ---
 
 ## ⑥ التحديثات
+
+### v1.4.1 — المهمة السادسة (إعادة الثيم القديم + تصغير بطاقتي القائمة الرئيسية)
+- **إعادة الثيم الكلاسيكي بالكامل**: بعد تجربة الزوايا الحادة في v1.4.0 رفضها صاحب المشروع — أُعيدت الألوان والتقوس الكلاسيكي نفسه لكل القوائم: RADIUS_PANEL=14 / CARD=10 / BUTTON=9 / FIELD=8 / SMALL=6 (تقوس ناعم في اللوحة الرئيسية لكل قائمة والبطاقات والأزرار والحقول). كل المميزات الجديدة بقيت كما هي.
+- **البطاقتان أصغر أكثر**: CreateTeam وJoinTeam صغيرتان أكثر (160×72 بفراغ 16 بدل 175×90) والقائمة العائمة بدون خلفية كما هي (تعتيم الشاشة فقط) — كل أنميشنات hover واللمعة المقصوصة داخل الإطار باقية.
+
+### v1.4.0 — المهمة الخامسة (إصلاحات الواجهة الشاملة + خيارات الفريق الجديدة + الإحصائيات الحية)
+- **القائمة الرئيسية بدون خلفية**: القائمة العائمة على تعتيم الشاشة فقط، بطاقتا CreateTeam/JoinTeam صغيرتان (160×72 بفراغ 16) مع بقاء كل أنميشنات hover (تكبير سلس + إطار برتقالي/سمائي + تعبئة 20% + لمعان).
+- **إصلاح اللمعان**: قصّ دقيق داخل حدود البطاقة (ceil/floor للـ scissor) — الأطراف لا تخرج خارج إطار الزر أبداً حتى أثناء التكبير.
+- **الثيم**: الألوان والتقوس الكلاسيكي في كل القوائم (انظر v1.4.1).
+- **ترتيب قائمة الإنشاء الجديد**: حقل الاسم أولاً (بعرض كامل) ← خيار **ColorName** (سطر يفتح قائمة منسدلة بـ 20 لوناً ويعرض اللون المختار بالاسم وبنص ملوّن بلونه) ← **Public Team** ← **Disable PVP** (مفعل افتراضياً: يمنع الضرر بين أعضاء نفس الفريق — سيفاً وقذائف) ← **Lock Requests** (معطل افتراضياً: يمنع اللاعبين من إرسال طلبات الانضمام، الدعوات تبقى للأونر) + **أيقونة احترافية لكل خيار** (PENCIL/PALETTE/GLOBE/SHIELD/LOCK جديدة).
+- **شاشة الإعدادات** (للأونر): نفس الخيارات (ColorName + Public + PVP + Lock).
+- **قسم الأعضاء المعاد تصميمه**: خلفية القسم داخل خط الفاصل تماماً + **بطاقة خاصة لكل عضو** + وجه السكن **ضعف الحجم** (36) + الاسم مع الرتبة بين قوسين بالسطر الأول + الساعات والقفزات مباشرة تحت الاسم + **شريط تنقل سفلي جديد بثلاثة أزرار مضغوطة** (Profile بوجه اللاعب / Settings ترس / Invite لاعب+) لا يتخطى خط القسم، مع التعتيم للعضو العادي في Settings وInvite.
+- **شاشة Invite جديدة**: قائمة اللاعبين المتصلين (بدون الفريق نفسه) بالنقر تُرسل دعوة قابلة للنقر (التحقق كله في الخادم: مالك فقط/غير داخل فريق/الفريق ممتلئ).
+- **اسم الفريق أعلى اليسار** مع النوع وعدد الأعضاء + عنواني MEMBERS وTEAM CHAT للأقسام.
+- **إحصائيات حية**: عداد الساعات يتقدم لحظياً في الواجهة (بدل التجميد بين الـ snapshots) لكل عضو متصل + لللاعب نفسه، **إحصائيات اللاعب تعمل حتى بدون فريق** (تُعرض في القائمة الرئيسية وشاشة البروفايل) — snapshot يحمل دائماً selfPlaytime/selfJumps، وتحديث فوري عند دخول/خروج أي عضو.
+- **الوجه المقلوب أُصلح**: عكس مدى V في رسم نسيج السكن (منطقة الوجه والقبعة) — الوجه الآن معتدل تماماً.
+- **الفرق المقفلة** تظهر بشارة "Locked" في قائمة الانضمام (غير قابلة للنقر) مثل "Full".
+- **حماية PVP بين الأعضاء**: LivingIncomingDamageEvent — يُلغى الضرر بين أعضاء نفس الفريق (مباشر أو مالك القذيفة) عندما يكون Disable PVP مفعلاً.
 
 ### v1.3.0 — المهمة الرابعة (الأحجام الديناميكية + الدردشة المطورة + العربية + الإحصائيات)
 - **أحجام ديناميكية لكل القوائم**: القائمة تتكيف مع حجم النافذة ومقياس GUI (كبير = أكبر قليلاً، صغير = أصغر بحيث لا تُقص أبداً) + النصوص والأيقونات تتكيف معها.

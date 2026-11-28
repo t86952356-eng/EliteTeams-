@@ -6,6 +6,7 @@ import com.elitaha.eliteteams.network.TeamChatPayload;
 import com.elitaha.eliteteams.network.TeamDataPayload;
 import com.elitaha.eliteteams.team.EliteTeamsConfig;
 import com.elitaha.eliteteams.team.PlayerStatsManager;
+import com.elitaha.eliteteams.team.Team;
 import com.elitaha.eliteteams.team.TeamActions;
 import com.elitaha.eliteteams.team.TeamManager;
 import com.elitaha.eliteteams.team.TeamMessages;
@@ -13,6 +14,9 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -20,6 +24,7 @@ import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -50,6 +55,7 @@ public class EliteTeams {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> onPlayerLoggedOut(event));
         NeoForge.EVENT_BUS.addListener((LivingEvent.LivingJumpEvent event) -> onPlayerJump(event));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> onServerTick(event));
+        NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent event) -> onIncomingDamage(event));
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
@@ -121,12 +127,25 @@ public class EliteTeams {
             if (playerStats != null) {
                 playerStats.onLogin(player.getUUID(), player.getGameProfile().getName());
             }
+            // Refresh the team screens of the other online members so
+            // presence dots and live stats update immediately.
+            Team team = teamManager.getTeamOf(player.getUUID());
+            if (team != null) {
+                TeamActions.broadcastTeamSnapshot(team, player.getUUID(), "", TeamDataPayload.OPEN_NONE);
+            }
         }
     }
 
     private static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && playerStats != null) {
             playerStats.onLogout(player.getUUID());
+            // Refresh the team screens of the remaining online members.
+            if (teamManager != null) {
+                Team team = teamManager.getTeamOf(player.getUUID());
+                if (team != null) {
+                    TeamActions.broadcastTeamSnapshot(team, player.getUUID(), "", TeamDataPayload.OPEN_NONE);
+                }
+            }
         }
     }
 
@@ -135,6 +154,43 @@ public class EliteTeams {
                 && !player.level().isClientSide) {
             playerStats.addJump(player.getUUID());
         }
+    }
+
+    /**
+     * Friendly-fire protection: when a team has PVP disabled, members
+     * of the same team cannot hurt each other (melee or projectiles).
+     */
+    private static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (teamManager == null || event.getEntity().level().isClientSide) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Player target)) {
+            return;
+        }
+        Player attacker = resolveAttacker(event.getSource().getDirectEntity());
+        if (attacker == null || attacker == target) {
+            return;
+        }
+        Team attackerTeam = teamManager.getTeamOf(attacker.getUUID());
+        if (attackerTeam == null || !attackerTeam.isDisablePvp()) {
+            return;
+        }
+        if (attackerTeam.isMember(target.getUUID())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * The player behind the damage source (direct melee or projectile).
+     */
+    private static Player resolveAttacker(Entity direct) {
+        if (direct instanceof Player player) {
+            return player;
+        }
+        if (direct instanceof Projectile projectile && projectile.getOwner() instanceof Player owner) {
+            return owner;
+        }
+        return null;
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {

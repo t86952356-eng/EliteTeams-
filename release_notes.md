@@ -1,30 +1,28 @@
-# EliteTeams v1.3.0
+# EliteTeams v1.4.1
 
-A big interface and team-system update: responsive menus, an Arabic-capable chat, a members sidebar with lifetime stats, and safer team ownership.
+New team options (friendly-fire protection and join-request lock), a GUI invite screen, lifetime stats that now tick live for every player, and a lighter main menu - all wrapped in the classic rounded theme you know.
 
 ## New Features
 
-- All menus are now responsive: panels, text and icons automatically adapt to the window size and GUI scale. Large screens get a slightly bigger menu, small screens shrink it, and the menu is never cut in half anymore.
-- The main menu is now a wide panel: the CreateTeam and JoinTeam cards sit side by side instead of stacked.
-- New hover animations for the two main cards: the card smoothly grows a little, its border turns orange (CreateTeam) or sky blue (JoinTeam), a soft 20% color tint fills the card under the text and icon, and a diagonal glass gleam repeatedly sweeps across it.
-- Arabic text support in all mod menus: a bundled Arabic font (Noto Sans Arabic) with correct letter joining and right-to-left layout, exactly like the modern text system used for English. Arabic team-chat messages now render correctly.
-- New team members sidebar in the team screen: every member shows a framed square skin face, a small green (online) or gray (offline) dot, the member name with the rank color, the total hours played on the server, and the total lifetime jump count.
-- New Profile button in the sidebar (opens the member profile - customization coming soon) and a Settings button for the team owner only.
-- Team settings screen (owner only): rename the team, change its color, and switch it between public and private.
-- Leave confirmation dialog: the owner is warned that ownership will be transferred to the most active member, or that the team will be deleted when they are the last member.
-- When the owner leaves, ownership is now transferred to the member with the most playtime. If no members remain, the team is deleted completely, including its saved messages.
-- New server config file config/EliteTeams/service_config.json with a maxTeamMembers option (default 4). Full teams reject join requests, invites and instant joins.
-- New members count in lists: teams show n/max members, and full teams display a red Full badge.
+- New CreateTeam options screen: the team name field comes first, then a "ColorName: Red" picker (click it to open all 20 colors - the selected color name is written in its own color), the Public Team switch, a new "Disable PVP" switch (on by default: members of the same team cannot hurt each other, melee or projectiles) and a new "Lock Requests" switch (off by default: players cannot send join requests to the team; the owner can still invite). Every option has its own professional icon.
+- New Invite button in the members panel navigation: opens a screen with every online player (your own teammates excluded) - click a player to send them a join invitation. The clickable chat invitation is sent to them.
+- The team settings screen (owner only) now also has the ColorName picker, the Disable PVP switch and the Lock Requests switch.
+- Team name, type and member count now sit in the top-left corner of the team screen.
+- Your own lifetime stats (playtime and jumps) are now shown on the main menu and on your profile screen, even when you are not in a team.
 
 ## Improvements
 
-- Chat message bubbles now fit their content: short messages get a small bubble, longer messages wrap to multiple lines and the bubble grows with them.
-- Skin faces are now framed squares with rounded corners showing the full face at a natural zoom level (previously a zoomed circle).
-- Long typed messages now scroll inside the message box instead of overflowing outside it.
-- Team chat history is saved in its own file (teams_messages.json) with a 50-message limit per team: the oldest message is dropped when a new one arrives. teams.json is now organized and clean.
-- Lifetime player stats (playtime and jumps) are saved to player_stats.json every 5 minutes, on logout and on server shutdown.
+- Every menu keeps the classic rounded theme: the same soft rounded frames, colors and design as before.
+- The main menu is now a light floating screen: the two action cards are much smaller with a tight gap, sit directly on a slightly dimmed screen, and keep all hover animations (smooth grow, colored border, tint and gleam).
+- The members panel redesign: every member has their own card, the skin face is twice as big (framed square), the name with the rank in parentheses sits on the first line and the playtime and jump count sit directly under it.
+- The bottom navigation of the members panel was redesigned: three compact buttons (Profile with your face, Settings, Invite) that stay inside the panel.
+- Playtime counters now tick live on screen instead of freezing until the next menu refresh.
+- The playtime and jump statistics of every member refresh instantly when someone logs in or out.
+- The team join list shows a "Locked" badge for teams that stopped accepting join requests.
 
 ## Fixes
 
-- Fixed skin faces appearing zoomed like under a microscope (a rounding bug in the round texture shader).
-- Fixed long text drawing outside the message input box.
+- Fixed skin faces rendering upside down.
+- Fixed the members panel background crossing the separator line between the two sections.
+- Fixed the hover gleam of the main cards leaking outside the card frame at its ends.
+- Fixed the playtime counter appearing to reset or freeze: it now counts correctly for every player from the first minute they join the server.

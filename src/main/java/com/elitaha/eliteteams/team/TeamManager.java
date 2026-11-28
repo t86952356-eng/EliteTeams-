@@ -77,8 +77,13 @@ public class TeamManager {
     }
 
     public Team createTeam(UUID ownerId, String ownerName, String teamName, int colorIndex, boolean open) {
+        return createTeam(ownerId, ownerName, teamName, colorIndex, open, true, false);
+    }
+
+    public Team createTeam(UUID ownerId, String ownerName, String teamName, int colorIndex,
+                           boolean open, boolean disablePvp, boolean requestsLocked) {
         Team team = new Team(UUID.randomUUID(), teamName, ownerId, System.currentTimeMillis(),
-                colorIndex, open);
+                colorIndex, open, disablePvp, requestsLocked);
         team.addMember(ownerId, ownerName);
         teamsById.put(team.getId(), team);
         teamIdByNameLower.put(teamName.toLowerCase(Locale.ROOT), team.getId());

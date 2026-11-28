@@ -3,7 +3,7 @@ package com.elitaha.eliteteams.client.gui;
 import com.elitaha.eliteteams.client.modern.Icons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
-import com.elitaha.eliteteams.client.widget.ColorSwatch;
+import com.elitaha.eliteteams.client.widget.ColorNameOption;
 import com.elitaha.eliteteams.client.widget.ModernButton;
 import com.elitaha.eliteteams.client.widget.ModernEditBox;
 import com.elitaha.eliteteams.client.widget.ModernToggleButton;
@@ -14,18 +14,23 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The CreateTeam screen (640 x 420 design units): team name field, the
- * 20 color grid, the public/private switch and the create action.
- * Everything is drawn by the modern smooth renderer.
+ * The CreateTeam screen (640 x 440 design units). The options are stacked
+ * top to bottom: the team name field first, the ColorName picker (a row
+ * that opens a dropdown with all 20 colors and shows the selected color
+ * name in its own color), the Public Team switch, the Disable PVP switch
+ * (on by default: members of the same team cannot hurt each other) and
+ * the Lock Requests switch (off by default: players cannot send join
+ * requests). Every option has its own professional icon.
  */
 public class CreateTeamScreen extends EliteScreen {
     private static final int WIDTH = 640;
-    private static final int HEIGHT = 420;
-    private static final int COLUMNS = 10;
+    private static final int HEIGHT = 440;
 
     private String nameText = "";
     private int selectedColor = 3;
     private boolean openTeam = false;
+    private boolean disablePvp = true;
+    private boolean lockRequests = false;
 
     public CreateTeamScreen() {
         super(Component.literal("Create Team"), WIDTH, HEIGHT);
@@ -33,12 +38,14 @@ public class CreateTeamScreen extends EliteScreen {
 
     @Override
     protected void layout() {
-        int x = this.panelX;
-        int y = this.panelY;
-        float fieldWidth = ui(240.0F);
+        float x = this.panelX;
+        float y = this.panelY;
+        float fieldX = x + ui(24.0F);
+        float fieldWidth = ui(592.0F);
 
+        // 1. Team name
         ModernEditBox nameEdit = new ModernEditBox(
-                Math.round(x + ui(24.0F)), Math.round(y + ui(76.0F)),
+                Math.round(fieldX), Math.round(y + ui(74.0F)),
                 Math.round(fieldWidth), Math.round(ui(30.0F)))
                 .hint("Type a team name...")
                 .maxLength(24);
@@ -47,40 +54,35 @@ public class CreateTeamScreen extends EliteScreen {
         this.addRenderableWidget(nameEdit);
         this.setInitialFocus(nameEdit);
 
-        // Color grid (10 x 2) on the right of the name field
-        float swatchWidth = ui(30.0F);
-        float swatchHeight = ui(20.0F);
-        float gapX = ui(8.0F);
-        float gapY = ui(7.0F);
-        float gridWidth = COLUMNS * swatchWidth + (COLUMNS - 1) * gapX;
-        float gridHeight = 2.0F * swatchHeight + gapY;
-        float gridX = x + this.panelWidth - ui(24.0F) - gridWidth;
-        float gridY = y + ui(76.0F) + (ui(30.0F) - gridHeight) * 0.5F;
-        for (int i = 0; i < ModernTheme.TEAM_COLORS.length; i++) {
-            int column = i % COLUMNS;
-            int row = i / COLUMNS;
-            ColorSwatch swatch = new ColorSwatch(
-                    Math.round(gridX + column * (swatchWidth + gapX)),
-                    Math.round(gridY + row * (swatchHeight + gapY)),
-                    Math.round(swatchWidth), Math.round(swatchHeight),
-                    i, ModernTheme.TEAM_COLORS[i], selected -> {
-                this.selectedColor = selected.colorIndex();
-                refreshSwatchSelection();
-            });
-            swatch.selected(this.selectedColor == i);
-            this.addRenderableWidget(swatch);
-        }
-
-        float toggleWidth = ui(160.0F);
+        // 2. Public Team
         ModernToggleButton publicToggle = new ModernToggleButton(
-                Math.round(x + ui(24.0F)), Math.round(y + ui(212.0F)),
-                Math.round(toggleWidth), Math.round(ui(24.0F)),
+                Math.round(fieldX), Math.round(y + ui(164.0F)),
+                Math.round(fieldWidth), Math.round(ui(26.0F)),
                 this.openTeam, (button, value) -> this.openTeam = value)
-                .label("Public Team");
+                .label("Public Team")
+                .icon(Icons.Type.GLOBE);
         this.addRenderableWidget(publicToggle);
 
+        // 3. Disable PVP (on by default)
+        ModernToggleButton pvpToggle = new ModernToggleButton(
+                Math.round(fieldX), Math.round(y + ui(212.0F)),
+                Math.round(fieldWidth), Math.round(ui(26.0F)),
+                this.disablePvp, (button, value) -> this.disablePvp = value)
+                .label("Disable PVP")
+                .icon(Icons.Type.SHIELD);
+        this.addRenderableWidget(pvpToggle);
+
+        // 4. Lock Requests (off by default)
+        ModernToggleButton lockToggle = new ModernToggleButton(
+                Math.round(fieldX), Math.round(y + ui(260.0F)),
+                Math.round(fieldWidth), Math.round(ui(26.0F)),
+                this.lockRequests, (button, value) -> this.lockRequests = value)
+                .label("Lock Requests")
+                .icon(Icons.Type.LOCK);
+        this.addRenderableWidget(lockToggle);
+
         this.addRenderableWidget(new ModernButton(
-                Math.round(x + ui(24.0F)), Math.round(y + ui(300.0F)),
+                Math.round(fieldX), Math.round(y + ui(320.0F)),
                 Math.round(ui(220.0F)), Math.round(ui(34.0F)),
                 Component.literal("Create Team"), button -> attemptCreate())
                 .accent()
@@ -88,18 +90,20 @@ public class CreateTeamScreen extends EliteScreen {
                 .fontSize(ModernTheme.FONT_SUB));
 
         this.addRenderableWidget(new ModernButton(
-                Math.round(x + ui(24.0F)), Math.round(y + ui(344.0F)),
+                Math.round(fieldX), Math.round(y + ui(366.0F)),
                 Math.round(ui(220.0F)), Math.round(ui(26.0F)),
                 Component.literal("Back"), button -> goBack())
                 .icon(Icons.Type.ARROW_LEFT));
-    }
 
-    private void refreshSwatchSelection() {
-        for (var widget : this.children()) {
-            if (widget instanceof ColorSwatch swatch) {
-                swatch.selected(swatch.colorIndex() == this.selectedColor);
-            }
-        }
+        // 5. ColorName picker - added last so its dropdown renders above
+        // the rows below it and eats their clicks while open.
+        ColorNameOption colorOption = new ColorNameOption(
+                Math.round(fieldX), Math.round(y + ui(118.0F)),
+                Math.round(fieldWidth), Math.round(ui(30.0F)),
+                this.selectedColor, selected -> {
+                    this.selectedColor = selected;
+                });
+        this.addRenderableWidget(colorOption);
     }
 
     private void attemptCreate() {
@@ -112,7 +116,8 @@ public class CreateTeamScreen extends EliteScreen {
             showStatus("Invalid name. Use 3-24 letters, numbers, spaces, - or _.", ModernTheme.RED);
             return;
         }
-        PacketDistributor.sendToServer(TeamActionPayload.create(name, this.selectedColor, this.openTeam));
+        PacketDistributor.sendToServer(TeamActionPayload.create(
+                name, this.selectedColor, this.openTeam, this.disablePvp, this.lockRequests));
     }
 
     private void goBack() {
@@ -127,17 +132,23 @@ public class CreateTeamScreen extends EliteScreen {
         ModernFont font = ModernFont.get();
         float x = this.panelX;
         float y = this.panelY;
-        font.draw(graphics, "Team Name", x + ui(24.0F), y + ui(68.0F),
-                ModernTheme.fs(ModernTheme.FONT_SMALL), ModernTheme.TEXT_DIM);
-        font.draw(graphics, "Team Color", x + this.panelWidth - ui(24.0F) - ui(160.0F), y + ui(68.0F),
-                ModernTheme.fs(ModernTheme.FONT_SMALL), ModernTheme.TEXT_DIM);
+        float small = ModernTheme.fs(ModernTheme.FONT_SMALL);
+        float textX = x + ui(24.0F) + ModernTheme.fs(ModernTheme.FONT_TEXT) + 4.0F + ui(7.0F);
+
+        // Option labels above their rows
+        font.draw(graphics, "Team Name", x + ui(24.0F), y + ui(66.0F), small, ModernTheme.TEXT_DIM);
+
+        // Option descriptions
         font.draw(graphics, this.openTeam ? "Anyone can join instantly."
                         : "Joins need an invite or an approved request.",
-                x + ui(24.0F), y + ui(252.0F), ModernTheme.fs(ModernTheme.FONT_SMALL),
+                textX, y + ui(196.0F), small,
                 this.openTeam ? ModernTheme.GREEN : ModernTheme.TEXT_HINT);
+        font.draw(graphics, "Members of the same team cannot hurt each other.",
+                textX, y + ui(244.0F), small, ModernTheme.TEXT_HINT);
+        font.draw(graphics, "Players cannot send join requests to this team.",
+                textX, y + ui(292.0F), small, ModernTheme.TEXT_HINT);
         font.draw(graphics, "Max members per team: " + ClientTeamState.maxMembers + ".",
-                x + ui(24.0F), y + ui(276.0F), ModernTheme.fs(ModernTheme.FONT_SMALL),
-                ModernTheme.TEXT_HINT);
+                x + ui(24.0F), y + ui(304.0F), small, ModernTheme.TEXT_HINT);
     }
 
     @Override

@@ -13,6 +13,8 @@ import net.minecraft.util.Mth;
  * Base class of every EliteTeams screen: a large rounded dark panel with
  * a smooth border, a dim background, a fading status line and shared
  * helpers. All drawing goes through the modern (non-pixelated) system.
+ * Screens can also opt out of the panel (panel-less mode) and float
+ * directly on the dimmed screen, like the main menu.
  *
  * Dynamic sizing: screens define their design size (at scale 1.0). The
  * panel is scaled to the actual window: large screens get a slightly
@@ -23,6 +25,7 @@ import net.minecraft.util.Mth;
 public abstract class EliteScreen extends Screen {
     private final int designWidth;
     private final int designHeight;
+    private final boolean panelless;
     private float statusAlpha;
     private String status = "";
     private int statusColor = ModernTheme.TEXT_DIM;
@@ -35,9 +38,18 @@ public abstract class EliteScreen extends Screen {
     protected float uiScale = 1.0F;
 
     protected EliteScreen(Component title, int designWidth, int designHeight) {
+        this(title, designWidth, designHeight, false);
+    }
+
+    /**
+     * @param panelless when true no panel background or border is drawn;
+     *                  the screen floats on the dimmed screen instead.
+     */
+    protected EliteScreen(Component title, int designWidth, int designHeight, boolean panelless) {
         super(title);
         this.designWidth = designWidth;
         this.designHeight = designHeight;
+        this.panelless = panelless;
     }
 
     @Override
@@ -91,11 +103,13 @@ public abstract class EliteScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, this.width, this.height, ModernTheme.DIM_OVERLAY);
-        ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
-                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL, ModernTheme.PANEL_BG);
-        ModernGraphics.strokeRoundRect(graphics, this.panelX + 1.0F, this.panelY + 1.0F,
-                this.panelWidth - 2.0F, this.panelHeight - 2.0F,
-                ModernTheme.RADIUS_PANEL - 1.0F, 1.5F, ModernTheme.STROKE);
+        if (!this.panelless) {
+            ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
+                    this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL, ModernTheme.PANEL_BG);
+            ModernGraphics.strokeRoundRect(graphics, this.panelX + 1.0F, this.panelY + 1.0F,
+                    this.panelWidth - 2.0F, this.panelHeight - 2.0F,
+                    ModernTheme.RADIUS_PANEL - 1.0F, 1.5F, ModernTheme.STROKE);
+        }
         renderContent(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         renderStatus(graphics);

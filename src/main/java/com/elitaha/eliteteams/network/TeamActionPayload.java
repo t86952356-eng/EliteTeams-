@@ -11,7 +11,8 @@ import java.util.UUID;
  * Client-to-server payload carrying a GUI action from an EliteTeams screen.
  * One generic envelope keeps the protocol small and easy to extend.
  */
-public record TeamActionPayload(String action, String s1, String s2, int i1, boolean b1)
+public record TeamActionPayload(String action, String s1, String s2, int i1, boolean b1,
+                                boolean b2, boolean b3)
         implements CustomPacketPayload {
 
     public static final String ACTION_MENU = "menu";
@@ -24,45 +25,52 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
     public static final String ACTION_REJECT = "reject";
     public static final String ACTION_LEAVE = "leave";
     public static final String ACTION_UPDATE = "update";
+    public static final String ACTION_INVITE = "invite";
 
     public static final TeamActionPayload menu() {
-        return new TeamActionPayload(ACTION_MENU, "", "", 0, false);
+        return new TeamActionPayload(ACTION_MENU, "", "", 0, false, false, false);
     }
 
     public static final TeamActionPayload joinList() {
-        return new TeamActionPayload(ACTION_JOIN_LIST, "", "", 0, false);
+        return new TeamActionPayload(ACTION_JOIN_LIST, "", "", 0, false, false, false);
     }
 
-    public static final TeamActionPayload create(String name, int colorIndex, boolean open) {
-        return new TeamActionPayload(ACTION_CREATE, name, "", colorIndex, open);
+    public static final TeamActionPayload create(String name, int colorIndex, boolean open,
+                                                   boolean disablePvp, boolean lockRequests) {
+        return new TeamActionPayload(ACTION_CREATE, name, "", colorIndex, open, disablePvp, lockRequests);
     }
 
     public static final TeamActionPayload joinPublic(UUID teamId) {
-        return new TeamActionPayload(ACTION_JOIN_PUBLIC, teamId.toString(), "", 0, false);
+        return new TeamActionPayload(ACTION_JOIN_PUBLIC, teamId.toString(), "", 0, false, false, false);
     }
 
     public static final TeamActionPayload request(UUID teamId) {
-        return new TeamActionPayload(ACTION_REQUEST, teamId.toString(), "", 0, false);
+        return new TeamActionPayload(ACTION_REQUEST, teamId.toString(), "", 0, false, false, false);
     }
 
     public static final TeamActionPayload chat(String message) {
-        return new TeamActionPayload(ACTION_CHAT, message, "", 0, false);
+        return new TeamActionPayload(ACTION_CHAT, message, "", 0, false, false, false);
     }
 
     public static final TeamActionPayload accept(UUID playerId) {
-        return new TeamActionPayload(ACTION_ACCEPT, playerId.toString(), "", 0, false);
+        return new TeamActionPayload(ACTION_ACCEPT, playerId.toString(), "", 0, false, false, false);
     }
 
     public static final TeamActionPayload reject(UUID playerId) {
-        return new TeamActionPayload(ACTION_REJECT, playerId.toString(), "", 0, false);
+        return new TeamActionPayload(ACTION_REJECT, playerId.toString(), "", 0, false, false, false);
     }
 
     public static final TeamActionPayload leave() {
-        return new TeamActionPayload(ACTION_LEAVE, "", "", 0, false);
+        return new TeamActionPayload(ACTION_LEAVE, "", "", 0, false, false, false);
     }
 
-    public static final TeamActionPayload update(String name, int colorIndex, boolean open) {
-        return new TeamActionPayload(ACTION_UPDATE, name, "", colorIndex, open);
+    public static final TeamActionPayload update(String name, int colorIndex, boolean open,
+                                                  boolean disablePvp, boolean lockRequests) {
+        return new TeamActionPayload(ACTION_UPDATE, name, "", colorIndex, open, disablePvp, lockRequests);
+    }
+
+    public static final TeamActionPayload invite(UUID playerId) {
+        return new TeamActionPayload(ACTION_INVITE, playerId.toString(), "", 0, false, false, false);
     }
 
     public static final Type<TeamActionPayload> TYPE =
@@ -76,6 +84,8 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
                     readSmallUtf(buffer),
                     readSmallUtf(buffer),
                     readVarInt(buffer),
+                    buffer.readBoolean(),
+                    buffer.readBoolean(),
                     buffer.readBoolean()
             );
         }
@@ -87,6 +97,8 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
             writeSmallUtf(buffer, payload.s2);
             writeVarInt(buffer, payload.i1);
             buffer.writeBoolean(payload.b1);
+            buffer.writeBoolean(payload.b2);
+            buffer.writeBoolean(payload.b3);
         }
     };
 

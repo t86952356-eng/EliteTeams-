@@ -14,6 +14,8 @@ public final class Icons {
         PLUS,
         ARROW_RIGHT,
         ARROW_LEFT,
+        ARROW_DOWN,
+        ARROW_UP,
         ENTER,
         SEND,
         CHECK,
@@ -25,7 +27,11 @@ public final class Icons {
         EXIT,
         CHAT,
         CROWN,
-        GEAR
+        GEAR,
+        PENCIL,
+        PALETTE,
+        SHIELD,
+        CLOCK
     }
 
     public static void draw(GuiGraphics graphics, Type type, float cx, float cy,
@@ -40,6 +46,16 @@ public final class Icons {
                 ModernGraphics.fillLine(graphics, cx - half * 0.7F, cy, cx + half * 0.55F, cy, thickness, color);
                 ModernGraphics.fillLine(graphics, cx + half * 0.1F, cy - half * 0.45F, cx + half * 0.55F, cy, thickness, color);
                 ModernGraphics.fillLine(graphics, cx + half * 0.1F, cy + half * 0.45F, cx + half * 0.55F, cy, thickness, color);
+            }
+            case ARROW_DOWN -> {
+                ModernGraphics.fillLine(graphics, cx, cy - half * 0.55F, cx, cy + half * 0.55F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.45F, cy + half * 0.1F, cx, cy + half * 0.55F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.45F, cy + half * 0.1F, cx, cy + half * 0.55F, thickness, color);
+            }
+            case ARROW_UP -> {
+                ModernGraphics.fillLine(graphics, cx, cy - half * 0.55F, cx, cy + half * 0.55F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.45F, cy - half * 0.1F, cx, cy - half * 0.55F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.45F, cy - half * 0.1F, cx, cy - half * 0.55F, thickness, color);
             }
             case ARROW_LEFT -> {
                 ModernGraphics.fillLine(graphics, cx + half * 0.7F, cy, cx - half * 0.55F, cy, thickness, color);
@@ -141,6 +157,36 @@ public final class Icons {
                             cx + (float) Math.cos(angle) * r2, cy + (float) Math.sin(angle) * r2,
                             thickness, color);
                 }
+            }
+            case PENCIL -> {
+                ModernGraphics.fillLine(graphics, cx - half * 0.45F, cy + half * 0.45F,
+                        cx + half * 0.5F, cy - half * 0.5F, thickness * 1.5F, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.55F, cy + half * 0.3F,
+                        cx - half * 0.3F, cy + half * 0.55F, thickness * 1.7F, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.55F, cy + half * 0.55F,
+                        cx - half * 0.62F, cy + half * 0.38F, thickness * 1.2F, color);
+            }
+            case PALETTE -> {
+                ModernGraphics.fillCircle(graphics, cx, cy - half * 0.15F, half * 0.38F, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.22F, cy + half * 0.15F,
+                        cx, cy + half * 0.62F, thickness * 1.6F, color);
+                ModernGraphics.fillLine(graphics, cx + half * 0.22F, cy + half * 0.15F,
+                        cx, cy + half * 0.62F, thickness * 1.6F, color);
+            }
+            case SHIELD -> {
+                polyline(graphics, thickness, color,
+                        cx - half * 0.5F, cy - half * 0.45F,
+                        cx + half * 0.5F, cy - half * 0.45F,
+                        cx + half * 0.5F, cy + half * 0.05F,
+                        cx, cy + half * 0.6F,
+                        cx - half * 0.5F, cy + half * 0.05F,
+                        cx - half * 0.5F, cy - half * 0.45F);
+            }
+            case CLOCK -> {
+                ModernGraphics.strokeRoundRect(graphics, cx - half * 0.55F, cy - half * 0.55F,
+                        size * 0.55F, size * 0.55F, half * 0.55F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx, cy, cx, cy - half * 0.32F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx, cy, cx + half * 0.26F, cy + half * 0.1F, thickness, color);
             }
         }
     }

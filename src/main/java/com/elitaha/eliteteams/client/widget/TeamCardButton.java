@@ -12,14 +12,16 @@ import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 
 /**
- * A large horizontal action card for the main EliteTeams menu: a smooth
- * panel with a circular icon badge on the left, a big title and a short
- * description.
+ * A compact horizontal action card for the main EliteTeams menu: a smooth
+ * rounded panel with a circular icon badge on the left, a title and a
+ * short description.
  *
  * Hover animation: the card smoothly grows a little, its border turns
  * into the accent color, a soft 20% accent tint fills the card (under
  * the icon and text), and a diagonal light band repeatedly sweeps
- * across the card like a glass gleam.
+ * across the card like a glass gleam. The gleam is strictly clipped to
+ * the card bounds (inward-rounded scissor), so its ends never leak
+ * outside the card frame while the card is scaled up.
  */
 public class TeamCardButton extends AbstractWidget {
     public interface OnPress {
@@ -27,7 +29,7 @@ public class TeamCardButton extends AbstractWidget {
     }
 
     private static final long SHINE_PERIOD_MS = 1500L;
-    private static final float HOVER_SCALE = 1.04F;
+    private static final float HOVER_SCALE = 1.06F;
 
     private final OnPress onPress;
     private final Icons.Type icon;
@@ -95,22 +97,23 @@ public class TeamCardButton extends AbstractWidget {
 
         // Content, scaled with the card
         ModernFont font = ModernFont.get();
-        float titleSize = ModernTheme.fs(ModernTheme.FONT_BIG);
+        float titleSize = ModernTheme.fs(ModernTheme.FONT_SUB);
         float subtitleSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        float badgeRadius = Math.min(h * 0.30F, 24.0F * ModernTheme.scale());
+        float badgeRadius = Math.min(h * 0.28F, 17.0F * ModernTheme.scale());
+        float gap = 11.0F * ModernTheme.scale();
         float iconX = x + w * 0.5F - (contentWidth(font, titleSize, subtitleSize) + badgeRadius * 2.0F
-                + 14.0F * ModernTheme.scale()) * 0.5F + badgeRadius;
+                + gap) * 0.5F + badgeRadius;
         float badgeY = cy;
 
         int badge = ModernButton.blend((this.accent & 0xFF000000) | 0x00242730,
                 this.accent & 0x30FFFFFF | (this.accent & 0xFF000000), eased * 0.6F);
         ModernGraphics.fillCircle(graphics, iconX, badgeY, badgeRadius, badge);
         Icons.draw(graphics, this.icon, iconX, badgeY, badgeRadius * 1.5F, this.accent,
-                2.2F * ModernTheme.scale());
+                2.0F * ModernTheme.scale());
 
-        float textX = iconX + badgeRadius + 14.0F * ModernTheme.scale();
+        float textX = iconX + badgeRadius + gap;
         float titleBaseline = badgeY - 3.0F * ModernTheme.scale();
-        float subtitleBaseline = badgeY + subtitleSize + 7.0F * ModernTheme.scale();
+        float subtitleBaseline = badgeY + subtitleSize + 6.0F * ModernTheme.scale();
         font.draw(graphics, this.title, textX, titleBaseline, titleSize, ModernTheme.TEXT);
         font.draw(graphics, this.subtitle, textX, subtitleBaseline, subtitleSize, ModernTheme.TEXT_DIM);
     }
@@ -123,17 +126,26 @@ public class TeamCardButton extends AbstractWidget {
 
     /**
      * The glass gleam: a soft diagonal light band sweeps from the left
-     * edge to the right edge, repeating while the card is hovered.
+     * edge to the right edge, repeating while the card is hovered. The
+     * scissor box is rounded inwards (ceil/floor), so no part of the
+     * band can escape the card frame even while the card is scaled up.
      */
     private void drawShine(GuiGraphics graphics, float x, float y, float w, float h, float eased) {
         long time = (System.currentTimeMillis() - this.hoverStart) % SHINE_PERIOD_MS;
         float progress = time / (float) SHINE_PERIOD_MS;
-        float bandWidth = Math.max(14.0F * ModernTheme.scale(), w * 0.10F);
+        float bandWidth = Math.max(12.0F * ModernTheme.scale(), w * 0.10F);
         float travel = w + bandWidth * 3.0F;
         // Local band center X inside the rotated space (origin = card center)
         float localX = -w * 0.5F - bandWidth * 1.5F + progress * travel;
 
-        graphics.enableScissor((int) x, (int) y, (int) (x + w), (int) (y + h));
+        int left = Mth.ceil(x - 0.5F);
+        int top = Mth.ceil(y - 0.5F);
+        int right = Mth.floor(x + w + 0.5F);
+        int bottom = Mth.floor(y + h + 0.5F);
+        if (right <= left || bottom <= top) {
+            return;
+        }
+        graphics.enableScissor(left, top, right, bottom);
         graphics.pose().pushPose();
         graphics.pose().translate(x + w * 0.5F, y + h * 0.5F, 0.0F);
         graphics.pose().mulPose(new Quaternionf().rotationZ((float) Math.toRadians(28.0)));

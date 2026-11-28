@@ -42,7 +42,7 @@ public class EliteTeamsCommand {
                                     TeamActions.createTeam(
                                             context.getSource().getPlayerOrException(),
                                             StringArgumentType.getString(context, "name"),
-                                            3, false, false);
+                                            3, false);
                                     return 1;
                                 })
                                 .then(Commands.argument("color", IntegerArgumentType.integer(0, TeamColors.COLORS.length - 1))
@@ -51,7 +51,7 @@ public class EliteTeamsCommand {
                                                     context.getSource().getPlayerOrException(),
                                                     StringArgumentType.getString(context, "name"),
                                                     IntegerArgumentType.getInteger(context, "color"),
-                                                    false, false);
+                                                    false);
                                             return 1;
                                         })
                                         .then(Commands.argument("public", StringArgumentType.word())
@@ -62,8 +62,7 @@ public class EliteTeamsCommand {
                                                             context.getSource().getPlayerOrException(),
                                                             StringArgumentType.getString(context, "name"),
                                                             IntegerArgumentType.getInteger(context, "color"),
-                                                            "public".equalsIgnoreCase(StringArgumentType.getString(context, "public")),
-                                                            false);
+                                                            "public".equalsIgnoreCase(StringArgumentType.getString(context, "public")));
                                                     return 1;
                                                 })))))
                 .then(Commands.literal("invite")

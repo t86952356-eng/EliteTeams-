@@ -46,14 +46,17 @@ public class TeamActions {
         switch (payload.action()) {
             case TeamActionPayload.ACTION_MENU -> openMenu(player);
             case TeamActionPayload.ACTION_JOIN_LIST -> openJoinList(player);
-            case TeamActionPayload.ACTION_CREATE -> createTeam(player, payload.s1(), payload.i1(), payload.b1());
+            case TeamActionPayload.ACTION_CREATE -> createTeam(player, payload.s1(), payload.i1(), payload.b1(),
+                    payload.b2(), payload.b3(), true);
             case TeamActionPayload.ACTION_JOIN_PUBLIC -> joinPublicTeam(player, payload.s1());
             case TeamActionPayload.ACTION_REQUEST -> requestJoin(player, payload.s1());
             case TeamActionPayload.ACTION_CHAT -> chat(player, payload.s1());
             case TeamActionPayload.ACTION_ACCEPT -> acceptRequest(player, payload.s1());
             case TeamActionPayload.ACTION_REJECT -> rejectRequest(player, payload.s1());
             case TeamActionPayload.ACTION_LEAVE -> leave(player);
-            case TeamActionPayload.ACTION_UPDATE -> updateTeam(player, payload.s1(), payload.i1(), payload.b1());
+            case TeamActionPayload.ACTION_UPDATE -> updateTeam(player, payload.s1(), payload.i1(), payload.b1(),
+                    payload.b2(), payload.b3());
+            case TeamActionPayload.ACTION_INVITE -> inviteByUuid(player, payload.s1());
             default -> {
             }
         }
@@ -66,6 +69,9 @@ public class TeamActions {
     public static TeamDataPayload buildSnapshot(ServerPlayer player, String status, int openScreen) {
         TeamManager manager = EliteTeams.getTeamManager();
         Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
+        PlayerStatsManager stats = EliteTeams.getPlayerStats();
+        long selfPlaytime = stats == null ? 0L : stats.getPlaytimeMillis(player.getUUID());
+        long selfJumps = stats == null ? 0L : stats.getJumps(player.getUUID());
         if (team == null) {
             List<TeamDataPayload.TeamEntry> entries = new ArrayList<>();
             if (manager != null) {
@@ -75,14 +81,15 @@ public class TeamActions {
                             candidate.getName(),
                             TeamColors.color(candidate.getColorIndex()),
                             candidate.isOpen(),
-                            candidate.getMembers().size()));
+                            candidate.getMembers().size(),
+                            candidate.isRequestsLocked()));
                 }
             }
-            return new TeamDataPayload(openScreen, status == null ? "" : status, false,
-                    "", 0, false, false, List.of(), List.of(), List.of(), entries, maxMembers());
+            return new TeamDataPayload(openScreen, status == null ? "" : status, maxMembers(), false,
+                    selfPlaytime, selfJumps, "", 0, false, false, false, false,
+                    List.of(), List.of(), List.of(), entries);
         }
         boolean isOwner = team.isOwner(player.getUUID());
-        PlayerStatsManager stats = EliteTeams.getPlayerStats();
         List<TeamDataPayload.MemberEntry> members = new ArrayList<>();
         // Owner first, then the other members in join order (rank-based
         // ordering will come with the future rank system).
@@ -113,12 +120,15 @@ public class TeamActions {
                 requests.add(new TeamDataPayload.RequestEntry(request.name(), request.id()));
             }
         }
-        return new TeamDataPayload(openScreen, status == null ? "" : status, true,
+        return new TeamDataPayload(openScreen, status == null ? "" : status, maxMembers(), true,
+                selfPlaytime, selfJumps,
                 team.getName(),
                 TeamColors.color(team.getColorIndex()),
                 team.isOpen(),
                 isOwner,
-                members, messages, requests, List.of(), maxMembers());
+                team.isDisablePvp(),
+                team.isRequestsLocked(),
+                members, messages, requests, List.of());
     }
 
     private static TeamDataPayload.MemberEntry toMemberEntry(Team team, UUID memberId, PlayerStatsManager stats) {
@@ -186,11 +196,11 @@ public class TeamActions {
     }
 
     public static void createTeam(ServerPlayer player, String rawName, int colorIndex, boolean open) {
-        createTeam(player, rawName, colorIndex, open, true);
+        createTeam(player, rawName, colorIndex, open, true, false, false);
     }
 
     public static void createTeam(ServerPlayer player, String rawName, int colorIndex, boolean open,
-                                    boolean fromGui) {
+                                    boolean disablePvp, boolean lockRequests, boolean fromGui) {
         TeamManager manager = EliteTeams.getTeamManager();
         if (manager == null) {
             return;
@@ -222,7 +232,8 @@ public class TeamActions {
             return;
         }
         int safeColor = Math.max(0, Math.min(colorIndex, TeamColors.COLORS.length - 1));
-        manager.createTeam(player.getUUID(), player.getGameProfile().getName(), name, safeColor, open);
+        manager.createTeam(player.getUUID(), player.getGameProfile().getName(), name, safeColor,
+                open, disablePvp, lockRequests);
         if (fromGui) {
             sendSnapshot(player, "Team \"" + name + "\" created!", TeamDataPayload.OPEN_CHAT);
         } else {
@@ -246,6 +257,11 @@ public class TeamActions {
         }
         if (!team.isOpen()) {
             sendSnapshot(player, "This team is private. Send a join request instead.",
+                    TeamDataPayload.OPEN_JOIN);
+            return;
+        }
+        if (team.isRequestsLocked()) {
+            sendSnapshot(player, "This team is not accepting join requests.",
                     TeamDataPayload.OPEN_JOIN);
             return;
         }
@@ -274,6 +290,11 @@ public class TeamActions {
             return;
         }
         if (team.isOpen()) {
+            if (team.isRequestsLocked()) {
+                sendSnapshot(player, "This team is not accepting join requests.",
+                        TeamDataPayload.OPEN_JOIN);
+                return;
+            }
             manager.addMember(team, player.getUUID(), player.getGameProfile().getName());
             broadcastTeamSnapshot(team, player.getUUID(),
                     "You joined \"" + team.getName() + "\"!", TeamDataPayload.OPEN_CHAT);
@@ -282,6 +303,11 @@ public class TeamActions {
         if (team.getMembers().size() >= maxMembers()) {
             sendSnapshot(player, "This team is full (" + team.getMembers().size() + "/"
                     + maxMembers() + ").", TeamDataPayload.OPEN_JOIN);
+            return;
+        }
+        if (team.isRequestsLocked()) {
+            sendSnapshot(player, "This team is not accepting join requests.",
+                    TeamDataPayload.OPEN_JOIN);
             return;
         }
         if (team.hasRequest(player.getUUID())) {
@@ -466,10 +492,12 @@ public class TeamActions {
     }
 
     /**
-     * Team settings update from the owner screen: name, color and the
-     * public/private switch. Owner-only.
+     * Team settings update from the owner screen: name, color, the
+     * public/private switch, friendly-fire PVP protection and the join
+     * requests lock. Owner-only.
      */
-    public static void updateTeam(ServerPlayer player, String rawName, int colorIndex, boolean open) {
+    public static void updateTeam(ServerPlayer player, String rawName, int colorIndex, boolean open,
+                                    boolean disablePvp, boolean lockRequests) {
         TeamManager manager = EliteTeams.getTeamManager();
         Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
         if (team == null || !team.isOwner(player.getUUID())) {
@@ -494,6 +522,8 @@ public class TeamActions {
         }
         team.setColorIndex(Math.max(0, Math.min(colorIndex, TeamColors.COLORS.length - 1)));
         team.setOpen(open);
+        team.setDisablePvp(disablePvp);
+        team.setRequestsLocked(lockRequests);
         manager.save();
         broadcastTeamSnapshot(team, player.getUUID(), "Team settings saved.",
                 TeamDataPayload.OPEN_CHAT);
@@ -510,6 +540,54 @@ public class TeamActions {
             return;
         }
         invite(sender, target);
+    }
+
+    /**
+     * GUI invite path: invites the given online player to the sender's
+     * team. The server re-checks every permission (owner only, online,
+     * not already in a team, member limit) and reports the result back
+     * to the owner's screen.
+     */
+    public static void inviteByUuid(ServerPlayer sender, String targetUuidText) {
+        TeamManager manager = EliteTeams.getTeamManager();
+        if (manager == null) {
+            return;
+        }
+        Team team = manager.getTeamOf(sender.getUUID());
+        if (team == null || !team.isOwner(sender.getUUID())) {
+            sendSnapshot(sender, "Only the team owner can invite players.", TeamDataPayload.OPEN_CHAT);
+            return;
+        }
+        UUID targetId = parseUuid(targetUuidText);
+        ServerPlayer target = targetId == null ? null : findPlayer(targetId);
+        if (target == null) {
+            sendSnapshot(sender, "That player is not online.", TeamDataPayload.OPEN_CHAT);
+            return;
+        }
+        if (target.getUUID().equals(sender.getUUID())) {
+            sendSnapshot(sender, "You cannot invite yourself.", TeamDataPayload.OPEN_CHAT);
+            return;
+        }
+        if (team.isMember(target.getUUID()) || manager.getTeamOf(target.getUUID()) != null) {
+            sendSnapshot(sender, target.getGameProfile().getName() + " is already in a team.",
+                    TeamDataPayload.OPEN_CHAT);
+            return;
+        }
+        if (team.getMembers().size() >= maxMembers()) {
+            sendSnapshot(sender, "Your team is full (" + team.getMembers().size() + "/"
+                    + maxMembers() + "). Kick a member first.", TeamDataPayload.OPEN_CHAT);
+            return;
+        }
+        manager.setInvite(target.getUUID(), new TeamInvite(
+                team.getId(),
+                sender.getUUID(),
+                sender.getGameProfile().getName(),
+                team.getName(),
+                System.currentTimeMillis()
+        ));
+        sendSnapshot(sender, "Invitation sent to " + target.getGameProfile().getName() + ".",
+                TeamDataPayload.OPEN_CHAT);
+        sendInviteMessage(sender, target, team);
     }
 
     public static void invite(ServerPlayer sender, ServerPlayer target) {
@@ -547,7 +625,13 @@ public class TeamActions {
                 System.currentTimeMillis()
         ));
         sender.sendSystemMessage(prefix("Join invitation sent to " + target.getGameProfile().getName() + "."));
+        sendInviteMessage(sender, target, team);
+    }
 
+    /**
+     * The clickable chat message the invited player receives.
+     */
+    private static void sendInviteMessage(ServerPlayer sender, ServerPlayer target, Team team) {
         Component message = Component.literal("[EliteTeams] ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(sender.getGameProfile().getName()).withStyle(ChatFormatting.AQUA))
                 .append(Component.literal(" sent you a request to join team ").withStyle(ChatFormatting.WHITE))
@@ -610,6 +694,8 @@ public class TeamActions {
         player.sendSystemMessage(prefix("=== Your Team ==="));
         player.sendSystemMessage(prefix("Name: " + team.getName()));
         player.sendSystemMessage(prefix("Type: " + (team.isOpen() ? "Public" : "Private")));
+        player.sendSystemMessage(prefix("PVP between members: " + (team.isDisablePvp() ? "Disabled" : "Enabled")));
+        player.sendSystemMessage(prefix("Join requests: " + (team.isRequestsLocked() ? "Locked" : "Open")));
         player.sendSystemMessage(prefix("Owner: " + team.getMemberName(team.getOwnerId())));
         player.sendSystemMessage(prefix("Members (" + team.getMembers().size() + "/" + maxMembers() + "): "
                 + String.join(", ", team.getMemberNames())));

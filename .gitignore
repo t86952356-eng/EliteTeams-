@@ -38,3 +38,13 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+
+### Sandbox artifacts (not part of the mod source) ###
+.gradle-home/
+neoforge-universal.jar
+tool-results/
+*.db
+.env
+skills/
+download/
+scripts/

@@ -1,5 +1,6 @@
 package com.elitaha.eliteteams.client.widget;
 
+import com.elitaha.eliteteams.client.modern.Icons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
@@ -11,7 +12,8 @@ import net.minecraft.util.Mth;
 
 /**
  * A modern pill-shaped toggle switch (like website switches), drawn with
- * the smooth SDF renderer. Renders its label on the left side.
+ * the smooth SDF renderer. Renders an optional icon and its label on the
+ * left side.
  */
 public class ModernToggleButton extends AbstractWidget {
     public interface OnToggle {
@@ -22,6 +24,7 @@ public class ModernToggleButton extends AbstractWidget {
     private boolean value;
     private float knobAnimation;
     private String label = "";
+    private Icons.Type icon;
 
     public ModernToggleButton(int x, int y, int width, int height, boolean initialValue, OnToggle onToggle) {
         super(x, y, width, height, Component.empty());
@@ -32,6 +35,11 @@ public class ModernToggleButton extends AbstractWidget {
 
     public ModernToggleButton label(String label) {
         this.label = label;
+        return this;
+    }
+
+    public ModernToggleButton icon(Icons.Type icon) {
+        this.icon = icon;
         return this;
     }
 
@@ -76,7 +84,16 @@ public class ModernToggleButton extends AbstractWidget {
         if (!this.label.isEmpty()) {
             float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
             float baseline = getY() + getHeight() * 0.5F + font.ascent(fontSize) * 0.5F;
-            font.draw(graphics, this.label, getX(), baseline, fontSize,
+            float cursorX = getX();
+            if (this.icon != null) {
+                float iconSize = fontSize + 3.0F;
+                Icons.draw(graphics, this.icon, cursorX + iconSize * 0.5F,
+                        getY() + getHeight() * 0.5F, iconSize,
+                        this.active ? ModernTheme.TEXT_DIM : ModernTheme.TEXT_HINT,
+                        1.5F * ModernTheme.scale());
+                cursorX += iconSize + 7.0F * ModernTheme.scale();
+            }
+            font.draw(graphics, this.label, cursorX, baseline, fontSize,
                     this.active ? ModernTheme.TEXT : ModernTheme.TEXT_HINT);
         }
     }

@@ -11,12 +11,16 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.UUID;
 
 /**
- * Draws a player's skin face as a framed rounded square.
+ * Draws a player's skin face as a framed square.
  *
  * The face region (8,8)-(16,16) plus the hat overlay (40,8)-(48,16) of
- * the 64x64 skin texture is drawn as a square with a small corner radius
- * and a smooth frame border around it, so the whole face is visible with
- * a natural zoom level.
+ * the 64x64 skin texture is drawn as a square with a smooth frame border
+ * around it, so the whole face is visible with a natural zoom level.
+ *
+ * The skin texture V axis runs opposite to the screen Y axis inside the
+ * modern texture shader, so the V range is flipped here: the top of the
+ * drawn face samples V = 16/64 and the bottom samples V = 8/64. Without
+ * the flip the face renders upside down.
  */
 public final class FaceRenderer {
     private FaceRenderer() {
@@ -34,14 +38,14 @@ public final class FaceRenderer {
                 : null;
         if (info != null) {
             ResourceLocation skin = info.getSkin().texture();
-            // Face layer + hat overlay, square with rounded corners
+            // Face layer + hat overlay, square with squared corners
             ModernGraphics.drawTexRoundRect(graphics, skin,
                     x, y, size, size, radius,
-                    8.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 16.0F / 64.0F,
+                    8.0F / 64.0F, 16.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F,
                     0xFFFFFFFF, false);
             ModernGraphics.drawTexRoundRect(graphics, skin,
                     x, y, size, size, radius,
-                    40.0F / 64.0F, 8.0F / 64.0F, 48.0F / 64.0F, 16.0F / 64.0F,
+                    40.0F / 64.0F, 16.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F,
                     0xFFFFFFFF, false);
         } else {
             ModernGraphics.fillRoundRect(graphics, x, y, size, size, radius,

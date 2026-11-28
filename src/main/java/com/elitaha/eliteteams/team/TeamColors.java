@@ -2,7 +2,8 @@ package com.elitaha.eliteteams.team;
 
 /**
  * The 20 selectable team colors shared by the server (data storage) and
- * the client (color grid). Stored per team as a small index.
+ * the client (color picking). Stored per team as a small index. NAMES
+ * holds the display name of every color (used by the ColorName option).
  */
 public final class TeamColors {
     private TeamColors() {
@@ -31,10 +32,24 @@ public final class TeamColors {
             0xFFB0BEC5  // Light Gray
     };
 
+    public static final String[] NAMES = {
+            "Red", "Crimson", "Orange", "Amber", "Yellow",
+            "Lime", "Green", "Emerald", "Teal", "Cyan",
+            "Sky", "Blue", "Indigo", "Deep Purple", "Purple",
+            "Magenta", "Pink", "Brown", "Blue Gray", "Light Gray"
+    };
+
     public static int color(int colorIndex) {
         if (colorIndex < 0 || colorIndex >= COLORS.length) {
             return COLORS[3];
         }
         return COLORS[colorIndex];
+    }
+
+    public static String name(int colorIndex) {
+        if (colorIndex < 0 || colorIndex >= NAMES.length) {
+            return NAMES[3];
+        }
+        return NAMES[colorIndex];
     }
 }

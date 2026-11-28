@@ -6,6 +6,7 @@ import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
 import com.elitaha.eliteteams.client.widget.ModernButton;
 import com.elitaha.eliteteams.client.widget.ModernEditBox;
+import com.elitaha.eliteteams.client.widget.NavButton;
 import com.elitaha.eliteteams.network.TeamActionPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -16,23 +17,28 @@ import java.util.List;
 
 /**
  * The main team screen (860 x 440 design units). The window is split in
- * two: a left sidebar listing the team members (framed square face,
- * online dot, name, rank, lifetime playtime and jump count, with
- * Profile and Settings buttons at the bottom), and the large group chat
- * area on the right. Every message is a smooth card whose background
- * fits the message length, with the sender's framed square face, name
- * and rank.
+ * two: a left members section (a card per member with a big framed
+ * square face, the presence dot, the name with the rank in parentheses
+ * directly above the lifetime playtime and jump count, and a bottom
+ * navigation bar with Profile, Settings and Invite), and the large group
+ * chat area on the right. The team name with its type and member count
+ * sits in the top-left corner of the header. Every message is a smooth
+ * card whose background fits the message length, with the sender's
+ * framed square face, name and rank.
  */
 public class TeamChatScreen extends EliteScreen {
     private static final int WIDTH = 860;
     private static final int HEIGHT = 440;
-    private static final float SIDEBAR_WIDTH = 232.0F;
+    private static final float SIDEBAR_X_OFF = 14.0F;
+    private static final float SIDEBAR_WIDTH = 216.0F;
     private static final float TOP = 64.0F;
-    private static final float NAV_HEIGHT = 66.0F;
+    private static final float NAV_HEIGHT = 46.0F;
     private static final float MEMBER_ROW = 52.0F;
+    private static final float MEMBER_SPACING = 6.0F;
     private static final float CARD_SPACING = 7.0F;
     private static final float FACE_SIZE = 19.0F;
-    private static final int MAX_LINES_PER_MESSAGE = 14;
+    private static final float MEMBER_FACE_SIZE = 36.0F;
+    private static final int MAX_LINES_PER_MESSAGE = 13;
 
     private ModernEditBox input;
     private float chatScroll;
@@ -43,20 +49,32 @@ public class TeamChatScreen extends EliteScreen {
         super(Component.literal("Team Chat"), WIDTH, HEIGHT);
     }
 
+    // ------------------------------------------------------------------
+    // Layout helpers (design units)
+    // ------------------------------------------------------------------
+
     private float sidebarX() {
-        return this.panelX + ui(14.0F);
+        return this.panelX + ui(SIDEBAR_X_OFF);
+    }
+
+    private float sidebarWidth() {
+        return ui(SIDEBAR_WIDTH);
+    }
+
+    private float navY() {
+        return this.panelY + this.panelHeight - ui(12.0F) - ui(NAV_HEIGHT);
     }
 
     private float sidebarBottom() {
-        return this.panelY + this.panelHeight - ui(NAV_HEIGHT) - ui(10.0F);
+        return navY() - ui(10.0F);
     }
 
     private float chatLeft() {
-        return this.panelX + ui(SIDEBAR_WIDTH) + ui(10.0F);
+        return this.panelX + ui(SIDEBAR_X_OFF) + sidebarWidth() + ui(12.0F);
     }
 
     private float chatWidth() {
-        return this.panelWidth - ui(SIDEBAR_WIDTH) - ui(10.0F) - ui(16.0F);
+        return this.panelWidth - ui(SIDEBAR_X_OFF) - sidebarWidth() - ui(12.0F) - ui(16.0F);
     }
 
     private float chatBottom() {
@@ -68,7 +86,7 @@ public class TeamChatScreen extends EliteScreen {
         int x = this.panelX;
         int y = this.panelY;
 
-        // Header buttons (chat area): Requests for the owner, Leave for all
+        // Header buttons (top-right): Requests for the owner, Leave for all
         float leaveX = x + this.panelWidth - ui(16.0F) - ui(34.0F);
         this.addRenderableWidget(new ModernButton(
                 Math.round(leaveX), Math.round(y + ui(14.0F)), Math.round(ui(34.0F)), Math.round(ui(28.0F)),
@@ -102,20 +120,26 @@ public class TeamChatScreen extends EliteScreen {
                 .accent()
                 .icon(Icons.Type.SEND));
 
-        // Sidebar navigation: Profile (own face) + Settings (owner only)
-        float navY = y + this.panelHeight - ui(NAV_HEIGHT) - ui(4.0F);
-        float navWidth = (ui(SIDEBAR_WIDTH) - ui(8.0F)) * 0.5F;
-        this.addRenderableWidget(new ProfileNavButton(
-                Math.round(sidebarX()), Math.round(navY), Math.round(navWidth), Math.round(ui(NAV_HEIGHT)),
+        // Bottom navigation of the members section: Profile, Settings,
+        // Invite - three compact buttons that never cross the section line.
+        float navW = (sidebarWidth() - ui(12.0F)) / 3.0F;
+        float navGap = ui(6.0F);
+        this.addRenderableWidget(NavButton.profileButton(
+                Math.round(sidebarX()), Math.round(navY()),
+                Math.round(navW), Math.round(ui(NAV_HEIGHT)),
                 button -> openProfile()));
-        ModernButton settingsButton = new ModernButton(
-                Math.round(sidebarX() + navWidth + ui(8.0F)), Math.round(navY),
-                Math.round(navWidth), Math.round(ui(NAV_HEIGHT)),
-                Component.literal(""), button -> openSettings())
-                .icon(Icons.Type.GEAR)
-                .fontSize(ModernTheme.FONT_SMALL);
+        NavButton settingsButton = new NavButton(
+                Math.round(sidebarX() + navW + navGap), Math.round(navY()),
+                Math.round(navW), Math.round(ui(NAV_HEIGHT)),
+                Icons.Type.GEAR, "Settings", button -> openSettings());
         settingsButton.active = ClientTeamState.isOwner;
         this.addRenderableWidget(settingsButton);
+        NavButton inviteButton = new NavButton(
+                Math.round(sidebarX() + (navW + navGap) * 2.0F), Math.round(navY()),
+                Math.round(navW), Math.round(ui(NAV_HEIGHT)),
+                Icons.Type.PERSON_PLUS, "Invite", button -> openInvite());
+        inviteButton.active = ClientTeamState.isOwner;
+        this.addRenderableWidget(inviteButton);
     }
 
     private void openRequests() {
@@ -133,6 +157,12 @@ public class TeamChatScreen extends EliteScreen {
     private void openSettings() {
         if (this.minecraft != null && ClientTeamState.isOwner) {
             this.minecraft.setScreen(new TeamSettingsScreen());
+        }
+    }
+
+    private void openInvite() {
+        if (this.minecraft != null && ClientTeamState.isOwner) {
+            this.minecraft.setScreen(new InviteScreen());
         }
     }
 
@@ -221,11 +251,12 @@ public class TeamChatScreen extends EliteScreen {
             this.followBottom = maxScroll <= 0.0F || this.chatScroll >= maxScroll - 1.0F;
             return true;
         }
-        float sidebarRight = sidebarX() + ui(SIDEBAR_WIDTH);
+        float sidebarRight = sidebarX() + sidebarWidth();
         if (mouseX >= sidebarX() && mouseX <= sidebarRight && mouseY >= top
                 && mouseY <= sidebarBottom()) {
             float viewHeight = sidebarBottom() - top;
-            float contentHeight = ClientTeamState.MEMBERS.size() * ui(MEMBER_ROW);
+            float contentHeight = ClientTeamState.MEMBERS.size()
+                    * (ui(MEMBER_ROW) + ui(MEMBER_SPACING)) - ui(MEMBER_SPACING);
             float maxScroll = Math.max(0.0F, contentHeight - viewHeight);
             this.memberScroll = Math.clamp(this.memberScroll - (float) scrollY * ui(22.0F),
                     0.0F, maxScroll);
@@ -244,22 +275,27 @@ public class TeamChatScreen extends EliteScreen {
         float x = this.panelX;
         float y = this.panelY;
 
-        renderChatHeader(graphics, font, x, y);
-        renderMembersSidebar(graphics, font, mouseX, mouseY);
+        renderHeader(graphics, font, x, y);
+        renderMembersSection(graphics, font, mouseX, mouseY);
         renderChatArea(graphics, font);
         renderRequestsBadge(graphics, font, x, y);
     }
 
-    private void renderChatHeader(GuiGraphics graphics, ModernFont font, float x, float y) {
-        float chatX = chatLeft();
+    /**
+     * The full-width header: the team name (in its own color) with the
+     * public/private type and the member count in the top-left corner,
+     * plus the section labels above the two sections.
+     */
+    private void renderHeader(GuiGraphics graphics, ModernFont font, float x, float y) {
         float titleSize = ModernTheme.fs(ModernTheme.FONT_TITLE);
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        float nameWidth = font.draw(graphics, ClientTeamState.teamName, chatX, y + ui(26.0F),
+
+        float nameWidth = font.draw(graphics, ClientTeamState.teamName, x + ui(16.0F), y + ui(28.0F),
                 titleSize, ClientTeamState.teamColor);
         boolean open = ClientTeamState.teamOpen;
         Icons.Type typeIcon = open ? Icons.Type.GLOBE : Icons.Type.LOCK;
         int typeColor = open ? ModernTheme.GREEN : ModernTheme.TEXT_DIM;
-        float iconX = chatX + nameWidth + ui(10.0F) + ui(5.0F);
+        float iconX = x + ui(16.0F) + nameWidth + ui(10.0F) + ui(5.0F);
         Icons.draw(graphics, typeIcon, iconX, y + ui(30.0F), ui(10.0F), typeColor,
                 1.4F * this.uiScale);
         float typeWidth = font.draw(graphics, open ? "Public" : "Private", iconX + ui(7.0F),
@@ -268,93 +304,92 @@ public class TeamChatScreen extends EliteScreen {
         font.draw(graphics, "  " + memberCount + "/" + ClientTeamState.maxMembers + " members",
                 iconX + ui(7.0F) + typeWidth, y + ui(32.0F), smallSize, ModernTheme.TEXT_DIM);
 
+        // Section labels
+        font.draw(graphics, "MEMBERS " + memberCount + "/" + ClientTeamState.maxMembers,
+                sidebarX(), y + ui(44.0F), smallSize, ModernTheme.TEXT_HINT);
+        font.draw(graphics, "TEAM CHAT", chatLeft(), y + ui(44.0F), smallSize, ModernTheme.TEXT_HINT);
+
         // Separator under the whole header
-        ModernGraphics.fillLine(graphics, x + ui(16.0F), y + ui(50.0F),
-                x + this.panelWidth - ui(16.0F), y + ui(50.0F), ui(1.0F), ModernTheme.STROKE);
-        // Separator between sidebar and chat
-        ModernGraphics.fillLine(graphics, x + ui(SIDEBAR_WIDTH) + ui(2.0F), y + ui(TOP) - ui(6.0F),
-                x + ui(SIDEBAR_WIDTH) + ui(2.0F), y + this.panelHeight - ui(12.0F),
-                ui(1.0F), ModernTheme.STROKE);
+        ModernGraphics.fillLine(graphics, x + ui(16.0F), y + ui(54.0F),
+                x + this.panelWidth - ui(16.0F), y + ui(54.0F), ui(1.0F), ModernTheme.STROKE);
+        // Separator between the members section and the chat
+        ModernGraphics.fillLine(graphics, x + ui(SIDEBAR_X_OFF) + sidebarWidth() + ui(4.0F),
+                y + ui(TOP) - ui(4.0F),
+                x + ui(SIDEBAR_X_OFF) + sidebarWidth() + ui(4.0F),
+                y + this.panelHeight - ui(12.0F), ui(1.0F), ModernTheme.STROKE);
     }
 
-    private void renderMembersSidebar(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
+    private void renderMembersSection(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         float sidebarX = sidebarX();
         float top = this.panelY + ui(TOP);
         float bottom = sidebarBottom();
 
-        // Sidebar card background
-        ModernGraphics.fillRoundRect(graphics, sidebarX, top, ui(SIDEBAR_WIDTH), bottom - top,
-                ModernTheme.RADIUS_CARD, ModernTheme.CARD_BG);
+        // Section background, always inside the section separator line
+        ModernGraphics.fillRoundRect(graphics, sidebarX, top, sidebarWidth(), bottom - top,
+                ModernTheme.RADIUS_CARD, 0x3314161B);
 
         float viewHeight = bottom - top;
-        float contentHeight = ClientTeamState.MEMBERS.size() * ui(MEMBER_ROW);
+        float contentHeight = ClientTeamState.MEMBERS.size()
+                * (ui(MEMBER_ROW) + ui(MEMBER_SPACING)) - ui(MEMBER_SPACING);
         float maxScroll = Math.max(0.0F, contentHeight - viewHeight);
         this.memberScroll = Math.clamp(this.memberScroll, 0.0F, maxScroll);
 
         graphics.enableScissor((int) sidebarX, (int) top,
-                (int) (sidebarX + ui(SIDEBAR_WIDTH)), (int) bottom);
-        float rowY = top + ui(6.0F) - this.memberScroll;
+                (int) (sidebarX + sidebarWidth()), (int) bottom);
+        float rowY = top + ui(5.0F) - this.memberScroll;
         for (ClientTeamState.Member member : ClientTeamState.MEMBERS) {
             if (rowY + ui(MEMBER_ROW) > top - ui(MEMBER_ROW) && rowY < bottom) {
-                drawMemberRow(graphics, font, sidebarX, rowY, member);
+                drawMemberCard(graphics, font, sidebarX, rowY, member);
             }
-            rowY += ui(MEMBER_ROW);
+            rowY += ui(MEMBER_ROW) + ui(MEMBER_SPACING);
         }
         graphics.disableScissor();
 
         if (maxScroll > 0.0F) {
-            float trackX = sidebarX + ui(SIDEBAR_WIDTH) - ui(6.0F);
+            float trackX = sidebarX + sidebarWidth() - ui(5.0F);
             ModernGraphics.fillRoundRect(graphics, trackX, top + ui(4.0F), ui(3.0F),
-                    viewHeight - ui(8.0F), ui(1.5F), ModernTheme.SCROLL_TRACK);
+                    viewHeight - ui(8.0F), 0.0F, ModernTheme.SCROLL_TRACK);
             float thumbHeight = Math.max(ui(18.0F),
                     (viewHeight - ui(8.0F)) * viewHeight / contentHeight);
             float thumbY = top + ui(4.0F) + (viewHeight - ui(8.0F) - thumbHeight)
                     * (this.memberScroll / maxScroll);
             ModernGraphics.fillRoundRect(graphics, trackX, thumbY, ui(3.0F), thumbHeight,
-                    ui(1.5F), ModernTheme.SCROLL_THUMB);
+                    0.0F, ModernTheme.SCROLL_THUMB);
         }
     }
 
-    private void drawMemberRow(GuiGraphics graphics, ModernFont font, float sidebarX,
-                               float rowY, ClientTeamState.Member member) {
-        float faceSize = ui(19.0F);
-        float faceX = sidebarX + ui(10.0F);
-        float faceY = rowY + ui(10.0F);
+    /**
+     * One member card: the big framed square face with the presence dot
+     * on the left, the name with the rank in parentheses, and the
+     * lifetime playtime (ticking live) and jump count directly under it.
+     */
+    private void drawMemberCard(GuiGraphics graphics, ModernFont font, float sidebarX,
+                                 float rowY, ClientTeamState.Member member) {
+        ModernGraphics.fillRoundRect(graphics, sidebarX, rowY, sidebarWidth(), ui(MEMBER_ROW),
+                ModernTheme.RADIUS_CARD, ModernTheme.CARD_BG);
+
+        float faceSize = ui(MEMBER_FACE_SIZE);
+        float faceX = sidebarX + ui(9.0F);
+        float faceY = rowY + (ui(MEMBER_ROW) - faceSize) * 0.5F;
         FaceRenderer.drawFace(graphics, member.id(), member.name(), faceX, faceY,
                 faceSize, ClientTeamState.teamColor);
         FaceRenderer.drawPresenceDot(graphics, faceX + faceSize, faceY + faceSize, member.online());
 
-        float textX = faceX + faceSize + ui(8.0F);
+        float textX = faceX + faceSize + ui(9.0F);
         float nameSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        float nameWidth = font.draw(graphics, member.name(), textX, faceY + font.ascent(nameSize),
+        float nameBaseline = faceY + font.ascent(nameSize) - ui(1.0F);
+        float nameWidth = font.draw(graphics, member.name(), textX, nameBaseline,
                 nameSize, member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.TEXT);
-        font.draw(graphics, member.owner() ? "(Owner)" : "(Member)",
-                textX + nameWidth + ui(4.0F), faceY + font.ascent(nameSize),
+        font.draw(graphics, member.owner() ? " (Owner)" : " (Member)",
+                textX + nameWidth, nameBaseline,
                 nameSize, member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
 
-        String playtime = formatPlaytime(member.playtimeMillis());
-        String jumps = member.jumps() + (member.jumps() == 1 ? " jump" : " jumps");
-        float hintSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        float hintBaseline = faceY + faceSize + ui(3.0F) + font.ascent(hintSize);
-        font.draw(graphics, playtime, textX, hintBaseline, hintSize, ModernTheme.TEXT_HINT);
-        float playtimeWidth = font.width(playtime, hintSize);
-        font.draw(graphics, jumps, textX + playtimeWidth + ui(8.0F), hintBaseline,
-                hintSize, ModernTheme.TEXT_HINT);
-    }
-
-    private static String formatPlaytime(long millis) {
-        if (millis < 60000L) {
-            return "0h";
-        }
-        long hours = millis / 3600000L;
-        if (hours >= 1L) {
-            if (hours < 10L) {
-                long minutes = (millis % 3600000L) / 60000L;
-                return hours + "." + (minutes / 6L) + "h";
-            }
-            return hours + "h";
-        }
-        return (millis / 60000L) + "m";
+        String playtime = ClientTeamState.formatPlaytime(ClientTeamState.livePlaytime(member));
+        String stats = playtime + " - " + member.jumps() + " jumps";
+        float statsBaseline = faceY + faceSize - ui(2.0F) - font.descent(
+                ModernTheme.fs(ModernTheme.FONT_SMALL));
+        font.draw(graphics, stats, textX, statsBaseline,
+                ModernTheme.fs(ModernTheme.FONT_SMALL), ModernTheme.TEXT_HINT);
     }
 
     private void renderChatArea(GuiGraphics graphics, ModernFont font) {
@@ -387,13 +422,13 @@ public class TeamChatScreen extends EliteScreen {
         if (maxScroll > 0.0F) {
             float trackX = chatX + chatWidth() - ui(6.0F);
             ModernGraphics.fillRoundRect(graphics, trackX, top + ui(2.0F), ui(4.0F),
-                    viewHeight - ui(4.0F), ui(2.0F), ModernTheme.SCROLL_TRACK);
+                    viewHeight - ui(4.0F), 0.0F, ModernTheme.SCROLL_TRACK);
             float thumbHeight = Math.max(ui(18.0F),
                     (viewHeight - ui(4.0F)) * viewHeight / contentHeight);
             float thumbY = top + ui(2.0F) + (viewHeight - ui(4.0F) - thumbHeight)
                     * (this.chatScroll / maxScroll);
             ModernGraphics.fillRoundRect(graphics, trackX, thumbY, ui(4.0F), thumbHeight,
-                    ui(2.0F), ModernTheme.SCROLL_THUMB);
+                    0.0F, ModernTheme.SCROLL_THUMB);
         }
     }
 

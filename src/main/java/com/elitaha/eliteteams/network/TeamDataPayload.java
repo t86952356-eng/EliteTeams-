@@ -13,22 +13,27 @@ import java.util.UUID;
  * Server-to-client snapshot of everything an EliteTeams screen needs:
  * either the full data of the player's team (members with lifetime stats,
  * chat history, join requests for the owner) or the list of all existing
- * teams for players who are not in a team yet. Also carries a status
- * message, the configured member limit and the screen to open.
+ * teams for players who are not in a team yet. Always carries the
+ * player's own lifetime stats (playtime and jumps, even without a team),
+ * a status message, the configured member limit and the screen to open.
  */
 public record TeamDataPayload(
         int openScreen,
         String status,
+        int maxMembers,
         boolean hasTeam,
+        long selfPlaytimeMillis,
+        long selfJumps,
         String teamName,
         int teamColor,
         boolean teamOpen,
         boolean isOwner,
+        boolean disablePvp,
+        boolean requestsLocked,
         List<MemberEntry> members,
         List<ChatEntry> messages,
         List<RequestEntry> requests,
-        List<TeamEntry> teams,
-        int maxMembers
+        List<TeamEntry> teams
 ) implements CustomPacketPayload {
 
     public static final int OPEN_NONE = 0;
@@ -47,7 +52,7 @@ public record TeamDataPayload(
     public record RequestEntry(String name, UUID id) {
     }
 
-    public record TeamEntry(UUID id, String name, int color, boolean open, int members) {
+    public record TeamEntry(UUID id, String name, int color, boolean open, int members, boolean locked) {
     }
 
     public static final Type<TeamDataPayload> TYPE =
@@ -59,11 +64,15 @@ public record TeamDataPayload(
             int openScreen = TeamActionPayload.readVarInt(buffer);
             String status = TeamActionPayload.readSmallUtf(buffer);
             int maxMembers = TeamActionPayload.readVarInt(buffer);
+            long selfPlaytimeMillis = buffer.readLong();
+            long selfJumps = TeamActionPayload.readVarLong(buffer);
             boolean hasTeam = buffer.readBoolean();
             String teamName = "";
             int teamColor = 0;
             boolean teamOpen = false;
             boolean isOwner = false;
+            boolean disablePvp = false;
+            boolean requestsLocked = false;
             List<MemberEntry> members = List.of();
             List<ChatEntry> messages = List.of();
             List<RequestEntry> requests = List.of();
@@ -73,6 +82,8 @@ public record TeamDataPayload(
                 teamColor = buffer.readInt();
                 teamOpen = buffer.readBoolean();
                 isOwner = buffer.readBoolean();
+                disablePvp = buffer.readBoolean();
+                requestsLocked = buffer.readBoolean();
                 int memberCount = TeamActionPayload.readVarInt(buffer);
                 List<MemberEntry> memberList = new ArrayList<>(memberCount);
                 for (int i = 0; i < memberCount; i++) {
@@ -112,12 +123,15 @@ public record TeamDataPayload(
                             TeamActionPayload.readSmallUtf(buffer),
                             buffer.readInt(),
                             buffer.readBoolean(),
-                            TeamActionPayload.readVarInt(buffer)));
+                            TeamActionPayload.readVarInt(buffer),
+                            buffer.readBoolean()));
                 }
                 teams = teamList;
             }
-            return new TeamDataPayload(openScreen, status, hasTeam, teamName, teamColor,
-                    teamOpen, isOwner, members, messages, requests, teams, maxMembers);
+            return new TeamDataPayload(openScreen, status, maxMembers, hasTeam,
+                    selfPlaytimeMillis, selfJumps,
+                    teamName, teamColor, teamOpen, isOwner, disablePvp, requestsLocked,
+                    members, messages, requests, teams);
         }
 
         @Override
@@ -125,12 +139,16 @@ public record TeamDataPayload(
             TeamActionPayload.writeVarInt(buffer, payload.openScreen);
             TeamActionPayload.writeSmallUtf(buffer, payload.status == null ? "" : payload.status);
             TeamActionPayload.writeVarInt(buffer, payload.maxMembers);
+            buffer.writeLong(payload.selfPlaytimeMillis);
+            TeamActionPayload.writeVarLong(buffer, payload.selfJumps);
             buffer.writeBoolean(payload.hasTeam);
             if (payload.hasTeam) {
                 TeamActionPayload.writeSmallUtf(buffer, payload.teamName);
                 buffer.writeInt(payload.teamColor);
                 buffer.writeBoolean(payload.teamOpen);
                 buffer.writeBoolean(payload.isOwner);
+                buffer.writeBoolean(payload.disablePvp);
+                buffer.writeBoolean(payload.requestsLocked);
                 TeamActionPayload.writeVarInt(buffer, payload.members.size());
                 for (MemberEntry entry : payload.members) {
                     TeamActionPayload.writeSmallUtf(buffer, entry.name());
@@ -160,6 +178,7 @@ public record TeamDataPayload(
                     buffer.writeInt(entry.color());
                     buffer.writeBoolean(entry.open());
                     TeamActionPayload.writeVarInt(buffer, entry.members());
+                    buffer.writeBoolean(entry.locked());
                 }
             }
         }

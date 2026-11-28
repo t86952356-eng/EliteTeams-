@@ -14,7 +14,8 @@ import net.minecraft.util.Mth;
 /**
  * One row of the JoinTeam list: the team name in its own color, a
  * public/private badge with an icon and the member count (n/max). Full
- * teams show a red "Full" badge and cannot be clicked.
+ * teams show a red "Full" badge and locked teams show a "Locked" badge;
+ * both cannot be clicked.
  */
 public class TeamListEntry extends AbstractWidget {
     public interface OnPress {
@@ -42,6 +43,14 @@ public class TeamListEntry extends AbstractWidget {
         return this.team.members() >= this.maxMembers;
     }
 
+    public boolean locked() {
+        return this.team.locked();
+    }
+
+    private boolean blocked() {
+        return full() || locked();
+    }
+
     public void position(int x, int y) {
         this.setX(x);
         this.setY(y);
@@ -52,7 +61,7 @@ public class TeamListEntry extends AbstractWidget {
     }
 
     public void press() {
-        if (this.onPress != null && !full()) {
+        if (this.onPress != null && !blocked()) {
             this.onPress.onPress(this);
         }
     }
@@ -72,10 +81,11 @@ public class TeamListEntry extends AbstractWidget {
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         boolean full = full();
-        boolean hovered = this.isMouseOver(mouseX, mouseY) && !full;
+        boolean locked = locked();
+        boolean hovered = this.isMouseOver(mouseX, mouseY) && !blocked();
         this.hoverAmount = Mth.lerp(0.3F, this.hoverAmount, hovered ? 1.0F : 0.0F);
         int background = ModernButton.blend(ModernTheme.CARD_BG,
-                full ? ModernTheme.CARD_BG : ModernTheme.CARD_BG_HOVER, this.hoverAmount);
+                blocked() ? ModernTheme.CARD_BG : ModernTheme.CARD_BG_HOVER, this.hoverAmount);
         ModernGraphics.fillRoundRect(graphics, getX(), getY(), getWidth(), getHeight(),
                 ModernTheme.RADIUS_SMALL, background);
 
@@ -88,24 +98,27 @@ public class TeamListEntry extends AbstractWidget {
 
         // Color chip
         ModernGraphics.fillRoundRect(graphics, x + 10.0F, y + h * 0.5F - 8.0F, 16.0F, 16.0F,
-                4.0F, this.team.color());
+                0.0F, this.team.color());
 
-        float textWidth = this.full() ? 150.0F : 180.0F;
+        float textWidth = blocked() ? 140.0F : 180.0F;
         String name = truncate(this.team.name(), font, textWidth * ModernTheme.scale(), nameSize);
         font.draw(graphics, name, x + 36.0F,
                 y + h * 0.5F + font.ascent(nameSize) * 0.5F - 3.0F,
-                nameSize, this.team.color());
+                nameSize, blocked() ? blendDim(this.team.color()) : this.team.color());
 
-        // Right side: member count + type/full badge
+        // Right side: member count + type/full/locked badge
         String members = this.team.members() + "/" + this.maxMembers;
         float membersWidth = font.width(members, smallSize);
         font.draw(graphics, members, x + getWidth() - 12.0F - membersWidth,
                 y + h * 0.5F + font.ascent(smallSize) * 0.5F - 3.0F,
                 smallSize, full ? ModernTheme.RED : ModernTheme.TEXT_HINT);
 
-        String type = full ? "Full" : this.team.open() ? "Public" : "Private";
-        Icons.Type typeIcon = full ? Icons.Type.CROSS : this.team.open() ? Icons.Type.GLOBE : Icons.Type.LOCK;
+        String type = full ? "Full" : locked ? "Locked" : this.team.open() ? "Public" : "Private";
+        Icons.Type typeIcon = full ? Icons.Type.CROSS
+                : locked ? Icons.Type.LOCK
+                : this.team.open() ? Icons.Type.GLOBE : Icons.Type.LOCK;
         int typeColor = full ? ModernTheme.RED
+                : locked ? ModernTheme.TEXT_HINT
                 : this.team.open() ? ModernTheme.GREEN : ModernTheme.TEXT_DIM;
         float typeWidth = font.width(type, smallSize);
         float badgeX = x + getWidth() - 16.0F - membersWidth - 8.0F - typeWidth - 16.0F;
@@ -113,6 +126,10 @@ public class TeamListEntry extends AbstractWidget {
                 typeColor, 1.4F * ModernTheme.scale());
         font.draw(graphics, type, badgeX + 9.0F * ModernTheme.scale(),
                 y + h * 0.5F + font.ascent(smallSize) * 0.5F - 1.5F, smallSize, typeColor);
+    }
+
+    private static int blendDim(int color) {
+        return (color & 0x80FFFFFF) | (color & 0xFF000000);
     }
 
     private static String truncate(String text, ModernFont font, float maxWidth, float size) {
