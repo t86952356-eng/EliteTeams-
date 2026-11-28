@@ -9,13 +9,13 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.FontFormatException;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -48,7 +48,7 @@ public final class ModernFont {
     private final Font baseFont;
     private final Map<Long, Glyph> glyphs = new HashMap<>();
     private final Map<Integer, Metrics> metrics = new HashMap<>();
-    private net.minecraft.client.texture.DynamicTexture atlasTexture;
+    private net.minecraft.client.renderer.texture.DynamicTexture atlasTexture;
     private float deviceScale = 1.0F;
     private int atlasX;
     private int atlasY;
@@ -63,7 +63,7 @@ public final class ModernFont {
         if (current == null) {
             try (InputStream stream = Minecraft.getInstance().getResourceManager()
                     .open(EliteTeams.id("font/inter-medium.otf"))) {
-                Font font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, stream);
+                Font font = Font.createFont(Font.TRUETYPE_FONT, stream);
                 instance = new ModernFont(font);
                 current = instance;
             } catch (Exception exception) {
@@ -90,7 +90,7 @@ public final class ModernFont {
         }
     }
 
-    private net.minecraft.client.texture.DynamicTexture atlas() {
+    private net.minecraft.client.renderer.texture.DynamicTexture atlas() {
         Minecraft minecraft = Minecraft.getInstance();
         boolean registered = false;
         if (atlasTexture != null) {
@@ -101,7 +101,7 @@ public final class ModernFont {
             }
         }
         if (atlasTexture == null || !registered) {
-            atlasTexture = new net.minecraft.client.texture.DynamicTexture(ATLAS_SIZE, ATLAS_SIZE, true);
+            atlasTexture = new net.minecraft.client.renderer.texture.DynamicTexture(ATLAS_SIZE, ATLAS_SIZE, true);
             minecraft.getTextureManager().register(ATLAS_ID, atlasTexture);
             atlasX = 0;
             atlasY = 0;
@@ -155,14 +155,23 @@ public final class ModernFont {
     }
 
     public float ascent(int size) {
+        if (baseFont == null) {
+            return 7.0F;
+        }
         return metrics(size).ascent();
     }
 
     public float descent(int size) {
+        if (baseFont == null) {
+            return 2.0F;
+        }
         return metrics(size).descent();
     }
 
     public float lineHeight(int size) {
+        if (baseFont == null) {
+            return 9.0F;
+        }
         return metrics(size).height();
     }
 
@@ -270,7 +279,7 @@ public final class ModernFont {
         int cropWidth = maxX - minX + 1;
         int cropHeight = maxY - minY + 1;
 
-        net.minecraft.client.texture.DynamicTexture atlas = atlas();
+        net.minecraft.client.renderer.texture.DynamicTexture atlas = atlas();
         com.mojang.blaze3d.platform.NativeImage pixels = atlas.getPixels();
         if (pixels == null) {
             return new Glyph(0, 0, 0, 0, 0, 0, 0, 0, advance);
@@ -326,7 +335,7 @@ public final class ModernFont {
             return x + minecraft.font.width(text);
         }
         Matrix4f matrix = graphics.pose().last().pose();
-        net.minecraft.client.texture.DynamicTexture atlas = atlas();
+        net.minecraft.client.renderer.texture.DynamicTexture atlas = atlas();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         BufferBuilder buffer = null;
@@ -341,7 +350,7 @@ public final class ModernFont {
                     buffer = null;
                 }
                 String piece = String.valueOf(Character.toChars(codePoint));
-                Font vanilla = Minecraft.getInstance().font;
+                net.minecraft.client.gui.Font vanilla = Minecraft.getInstance().font;
                 graphics.drawString(vanilla, piece,
                         Math.round(cursor), Math.round(baselineY - 7), color, false);
                 cursor += vanilla.width(piece);

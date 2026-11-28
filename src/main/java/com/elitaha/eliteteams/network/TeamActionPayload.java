@@ -5,6 +5,8 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
+import java.util.UUID;
+
 /**
  * Client-to-server payload carrying a GUI action from an EliteTeams screen.
  * One generic envelope keeps the protocol small and easy to extend.
@@ -91,13 +93,13 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
         buffer.writeUtf(value, 512);
     }
 
-    static void writeUuid(ByteBuf buffer, java.util.UUID uuid) {
+    static void writeUuid(ByteBuf buffer, UUID uuid) {
         buffer.writeLong(uuid.getMostSignificantBits());
         buffer.writeLong(uuid.getLeastSignificantBits());
     }
 
-    static java.util.UUID readUuid(ByteBuf buffer) {
-        return new java.util.UUID(buffer.readLong(), buffer.readLong());
+    static UUID readUuid(ByteBuf buffer) {
+        return new UUID(buffer.readLong(), buffer.readLong());
     }
 
     @Override
