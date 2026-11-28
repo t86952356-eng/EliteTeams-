@@ -54,7 +54,7 @@ public record TeamDataPayload(
     public static final StreamCodec<ByteBuf, TeamDataPayload> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public TeamDataPayload decode(ByteBuf buffer) {
-            int openScreen = buffer.readVarInt();
+            int openScreen = TeamActionPayload.readVarInt(buffer);
             String status = TeamActionPayload.readSmallUtf(buffer);
             boolean hasTeam = buffer.readBoolean();
             String teamName = "";
@@ -70,7 +70,7 @@ public record TeamDataPayload(
                 teamColor = buffer.readInt();
                 teamOpen = buffer.readBoolean();
                 isOwner = buffer.readBoolean();
-                int memberCount = buffer.readVarInt();
+                int memberCount = TeamActionPayload.readVarInt(buffer);
                 List<MemberEntry> memberList = new ArrayList<>(memberCount);
                 for (int i = 0; i < memberCount; i++) {
                     memberList.add(new MemberEntry(
@@ -80,7 +80,7 @@ public record TeamDataPayload(
                             buffer.readBoolean()));
                 }
                 members = memberList;
-                int messageCount = buffer.readVarInt();
+                int messageCount = TeamActionPayload.readVarInt(buffer);
                 List<ChatEntry> messageList = new ArrayList<>(messageCount);
                 for (int i = 0; i < messageCount; i++) {
                     messageList.add(new ChatEntry(
@@ -90,7 +90,7 @@ public record TeamDataPayload(
                             TeamActionPayload.readSmallUtf(buffer)));
                 }
                 messages = messageList;
-                int requestCount = buffer.readVarInt();
+                int requestCount = TeamActionPayload.readVarInt(buffer);
                 List<RequestEntry> requestList = new ArrayList<>(requestCount);
                 for (int i = 0; i < requestCount; i++) {
                     requestList.add(new RequestEntry(
@@ -99,7 +99,7 @@ public record TeamDataPayload(
                 }
                 requests = requestList;
             } else {
-                int teamCount = buffer.readVarInt();
+                int teamCount = TeamActionPayload.readVarInt(buffer);
                 List<TeamEntry> teamList = new ArrayList<>(teamCount);
                 for (int i = 0; i < teamCount; i++) {
                     teamList.add(new TeamEntry(
@@ -107,7 +107,7 @@ public record TeamDataPayload(
                             TeamActionPayload.readSmallUtf(buffer),
                             buffer.readInt(),
                             buffer.readBoolean(),
-                            buffer.readVarInt()));
+                            TeamActionPayload.readVarInt(buffer)));
                 }
                 teams = teamList;
             }
@@ -117,7 +117,7 @@ public record TeamDataPayload(
 
         @Override
         public void encode(ByteBuf buffer, TeamDataPayload payload) {
-            buffer.writeVarInt(payload.openScreen);
+            TeamActionPayload.writeVarInt(buffer, payload.openScreen);
             TeamActionPayload.writeSmallUtf(buffer, payload.status == null ? "" : payload.status);
             buffer.writeBoolean(payload.hasTeam);
             if (payload.hasTeam) {
@@ -125,33 +125,33 @@ public record TeamDataPayload(
                 buffer.writeInt(payload.teamColor);
                 buffer.writeBoolean(payload.teamOpen);
                 buffer.writeBoolean(payload.isOwner);
-                buffer.writeVarInt(payload.members.size());
+                TeamActionPayload.writeVarInt(buffer, payload.members.size());
                 for (MemberEntry entry : payload.members) {
                     TeamActionPayload.writeSmallUtf(buffer, entry.name());
                     TeamActionPayload.writeUuid(buffer, entry.id());
                     buffer.writeBoolean(entry.owner());
                     buffer.writeBoolean(entry.online());
                 }
-                buffer.writeVarInt(payload.messages.size());
+                TeamActionPayload.writeVarInt(buffer, payload.messages.size());
                 for (ChatEntry entry : payload.messages) {
                     TeamActionPayload.writeSmallUtf(buffer, entry.name());
                     TeamActionPayload.writeUuid(buffer, entry.id());
                     buffer.writeBoolean(entry.owner());
                     TeamActionPayload.writeSmallUtf(buffer, entry.text());
                 }
-                buffer.writeVarInt(payload.requests.size());
+                TeamActionPayload.writeVarInt(buffer, payload.requests.size());
                 for (RequestEntry entry : payload.requests) {
                     TeamActionPayload.writeSmallUtf(buffer, entry.name());
                     TeamActionPayload.writeUuid(buffer, entry.id());
                 }
             } else {
-                buffer.writeVarInt(payload.teams.size());
+                TeamActionPayload.writeVarInt(buffer, payload.teams.size());
                 for (TeamEntry entry : payload.teams) {
                     TeamActionPayload.writeUuid(buffer, entry.id());
                     TeamActionPayload.writeSmallUtf(buffer, entry.name());
                     buffer.writeInt(entry.color());
                     buffer.writeBoolean(entry.open());
-                    buffer.writeVarInt(entry.members());
+                    TeamActionPayload.writeVarInt(buffer, entry.members());
                 }
             }
         }

@@ -116,7 +116,7 @@ public final class ModernFont {
             if (pixels != null) {
                 for (int y = 0; y < ATLAS_SIZE; y++) {
                     for (int x = 0; x < ATLAS_SIZE; x++) {
-                        pixels.setPixelABGR(x, y, 0);
+                        pixels.setPixelRGBA(x, y, 0);
                     }
                 }
                 atlasTexture.upload();
@@ -296,9 +296,8 @@ public final class ModernFont {
         }
         for (int y = 0; y < cropHeight; y++) {
             for (int x = 0; x < cropWidth; x++) {
-                int argb = image.getRGB(minX + x, minY + y);
-                int abgr = (argb & 0xFF00FF00) | ((argb & 0x00FF0000) >>> 16) | ((argb & 0x000000FF) << 16);
-                pixels.setPixelABGR(atlasX + x, atlasY + y, abgr);
+                // BufferedImage TYPE_INT_ARGB matches the NativeImage setPixelRGBA order
+                pixels.setPixelRGBA(atlasX + x, atlasY + y, image.getRGB(minX + x, minY + y));
             }
         }
         atlas.upload();

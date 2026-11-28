@@ -70,7 +70,7 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
                     readSmallUtf(buffer),
                     readSmallUtf(buffer),
                     readSmallUtf(buffer),
-                    buffer.readVarInt(),
+                    readVarInt(buffer),
                     buffer.readBoolean()
             );
         }
@@ -80,7 +80,7 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
             writeSmallUtf(buffer, payload.action);
             writeSmallUtf(buffer, payload.s1);
             writeSmallUtf(buffer, payload.s2);
-            buffer.writeVarInt(payload.i1);
+            writeVarInt(buffer, payload.i1);
             buffer.writeBoolean(payload.b1);
         }
     };
@@ -91,6 +91,32 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
 
     static void writeSmallUtf(ByteBuf buffer, String value) {
         buffer.writeUtf(value, 512);
+    }
+
+    /**
+     * Minecraft-compatible VarInt encoding written on a raw ByteBuf.
+     */
+    static void writeVarInt(ByteBuf buffer, int value) {
+        while ((value & -128) != 0) {
+            buffer.writeByte(value & 127 | 128);
+            value >>>= 7;
+        }
+        buffer.writeByte(value);
+    }
+
+    static int readVarInt(ByteBuf buffer) {
+        int value = 0;
+        int position = 0;
+        byte currentByte;
+        do {
+            currentByte = buffer.readByte();
+            value |= (currentByte & 127) << position;
+            position += 7;
+            if (position >= 32) {
+                throw new RuntimeException("VarInt too big");
+            }
+        } while ((currentByte & 128) != 0);
+        return value;
     }
 
     static void writeUuid(ByteBuf buffer, UUID uuid) {
