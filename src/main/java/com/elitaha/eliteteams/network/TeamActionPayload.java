@@ -86,11 +86,16 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
     };
 
     static String readSmallUtf(ByteBuf buffer) {
-        return buffer.readUtf(512);
+        int length = readVarInt(buffer);
+        byte[] bytes = new byte[length];
+        buffer.readBytes(bytes);
+        return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
     }
 
     static void writeSmallUtf(ByteBuf buffer, String value) {
-        buffer.writeUtf(value, 512);
+        byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        writeVarInt(buffer, bytes.length);
+        buffer.writeBytes(bytes);
     }
 
     /**
