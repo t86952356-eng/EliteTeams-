@@ -1,24 +1,15 @@
 package com.elitaha.eliteteams.team;
 
 import com.elitaha.eliteteams.EliteTeams;
-import com.elitaha.eliteteams.menu.TeamAnvilMenu;
-import com.elitaha.eliteteams.menu.TeamMenu;
+import com.elitaha.eliteteams.network.OpenTeamScreenPayload;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.MenuProvider;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemLore;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.List;
 import java.util.UUID;
 
 public class TeamActions {
@@ -31,52 +22,11 @@ public class TeamActions {
     }
 
     public static void openMenu(ServerPlayer player) {
-        player.sendSystemMessage(prefix("Opening the EliteTeams menu..."));
-        player.openMenu(new MenuProvider() {
-            @Override
-            public AbstractContainerMenu createMenu(int id, Inventory inventory, Player openingPlayer) {
-                return TeamMenu.createServerMenu(id, inventory, player);
-            }
-
-            @Override
-            public Component getDisplayName() {
-                return Component.literal("EliteTeams Menu");
-            }
-        });
+        PacketDistributor.sendToPlayer(player, new OpenTeamScreenPayload(OpenTeamScreenPayload.PANEL_MAIN));
     }
 
     public static void openNameInput(ServerPlayer player) {
-        TeamManager manager = EliteTeams.getTeamManager();
-        if (manager == null) {
-            return;
-        }
-        if (manager.getTeamOf(player.getUUID()) != null) {
-            player.sendSystemMessage(prefix("You are already in a team. Use /eliteteams leave first."));
-            return;
-        }
-        player.openMenu(new MenuProvider() {
-            @Override
-            public AbstractContainerMenu createMenu(int id, Inventory inventory, Player openingPlayer) {
-                TeamAnvilMenu menu = new TeamAnvilMenu(id, inventory);
-                menu.getSlot(0).set(nameInputPaper());
-                return menu;
-            }
-
-            @Override
-            public Component getDisplayName() {
-                return Component.literal("Team Name");
-            }
-        });
-    }
-
-    private static ItemStack nameInputPaper() {
-        ItemStack paper = new ItemStack(Items.PAPER);
-        paper.set(DataComponents.ITEM_NAME, Component.literal("Team Name").withStyle(ChatFormatting.YELLOW));
-        paper.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("Rename this paper to your team name").withStyle(ChatFormatting.GRAY),
-                Component.literal("then click the result to create the team").withStyle(ChatFormatting.GRAY)
-        )));
-        return paper;
+        PacketDistributor.sendToPlayer(player, new OpenTeamScreenPayload(OpenTeamScreenPayload.PANEL_CREATE));
     }
 
     public static void createTeam(ServerPlayer player, String rawName) {
@@ -90,7 +40,7 @@ public class TeamActions {
             return;
         }
         if (manager.getTeamOf(player.getUUID()) != null) {
-            player.sendSystemMessage(prefix("You are already in a team. Use /eliteteams leave first."));
+            player.sendSystemMessage(prefix("You are already in a team. Use /EliteTeams leave first."));
             return;
         }
         if (manager.isNameTaken(name)) {
@@ -99,7 +49,15 @@ public class TeamActions {
         }
         manager.createTeam(player.getUUID(), player.getGameProfile().getName(), name);
         player.sendSystemMessage(prefix("Team \"" + name + "\" created successfully!"));
-        player.closeContainer();
+    }
+
+    public static void inviteByName(ServerPlayer sender, String targetName) {
+        ServerPlayer target = sender.getServer().getPlayerList().getPlayerByName(targetName);
+        if (target == null) {
+            sender.sendSystemMessage(prefix("Player \"" + targetName + "\" is not online."));
+            return;
+        }
+        invite(sender, target);
     }
 
     public static void invite(ServerPlayer sender, ServerPlayer target) {
@@ -141,7 +99,7 @@ public class TeamActions {
                 .append(Component.literal("(Click to join)").withStyle(Style.EMPTY
                         .withColor(ChatFormatting.GOLD)
                         .withBold(true)
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/eliteteams join"))
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/EliteTeams join"))
                         .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal("Join team " + team.getName())))));
         target.sendSystemMessage(message);
     }
@@ -217,9 +175,5 @@ public class TeamActions {
         player.sendSystemMessage(prefix("Name: " + team.getName()));
         player.sendSystemMessage(prefix("Owner: " + team.getMemberName(team.getOwnerId())));
         player.sendSystemMessage(prefix("Members (" + team.getMembers().size() + "): " + String.join(", ", team.getMemberNames())));
-    }
-
-    public static void showInviteHelp(ServerPlayer player) {
-        player.sendSystemMessage(prefix("Invite players with: /eliteteams invite <player>"));
     }
 }

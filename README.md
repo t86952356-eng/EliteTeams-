@@ -8,17 +8,20 @@ Create and manage player teams through commands or a GUI, invite players with cl
 
 | Command | Description |
 | --- | --- |
-| `/eliteteams` | Opens the EliteTeams menu |
-| `/eliteteams create` | Opens the team creation menu |
-| `/eliteteams create <name>` | Creates a team directly with the given name |
-| `/eliteteams invite <player>` | Invites a player to your team |
-| `/eliteteams join` | Joins the team of your latest pending invitation |
-| `/eliteteams leave` | Leaves your current team |
+| `/EliteTeams` | Opens the EliteTeams menu |
+| `/EliteTeams create` | Opens the menu on the team creation screen |
+| `/EliteTeams create <name>` | Creates a team directly with the given name |
+| `/EliteTeams invite <player>` | Invites a player to your team (player names are suggested) |
+| `/EliteTeams join` | Joins the team of your latest pending invitation |
+| `/EliteTeams leave` | Leaves your current team |
+| `/EliteTeams info` | Shows your current team |
 
 ## Features
 
 - Two ways to open the team menu: the commands above, or the **Teams** button inside your inventory.
-- Team creation with an in-game name entry.
+- Large black menu panel with neatly arranged buttons.
+- Team creation with an in-game name field.
+- The invite screen lists all online players as clickable buttons.
 - Clickable chat invitations: invited players click once to join instantly.
 - Teams are saved automatically per world in `world/eliteteams/teams.json`.
 

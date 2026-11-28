@@ -1,10 +1,12 @@
 package com.elitaha.eliteteams.client;
 
 import com.elitaha.eliteteams.EliteTeams;
+import com.elitaha.eliteteams.client.gui.TeamScreen;
+import com.elitaha.eliteteams.network.OpenTeamScreenPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
@@ -23,12 +25,8 @@ public class EliteTeamsClient {
             if (!(event.getScreen() instanceof InventoryScreen screen)) {
                 return;
             }
-            Button button = Button.builder(Component.literal("Teams"), pressed -> {
-                Minecraft minecraft = Minecraft.getInstance();
-                if (minecraft.player != null && minecraft.player.connection != null) {
-                    minecraft.player.connection.sendCommand("eliteteams");
-                }
-            })
+            Button button = Button.builder(Component.literal("Teams"), pressed ->
+                            Minecraft.getInstance().setScreen(new TeamScreen(OpenTeamScreenPayload.PANEL_MAIN)))
                     .bounds(screen.getGuiLeft() + screen.getXSize() - 42, screen.getGuiTop() + 4, 40, 14)
                     .tooltip(Tooltip.create(Component.literal("Open the EliteTeams menu")))
                     .build();
