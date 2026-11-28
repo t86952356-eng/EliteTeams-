@@ -74,8 +74,9 @@ public class ModernToggleButton extends AbstractWidget {
                 knobDiameter * 0.5F, 0xFFF2F3F5);
 
         if (!this.label.isEmpty()) {
-            float baseline = getY() + getHeight() * 0.5F + font.ascent(ModernTheme.FONT_TEXT) * 0.5F;
-            font.draw(graphics, this.label, getX(), baseline, ModernTheme.FONT_TEXT,
+            float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
+            float baseline = getY() + getHeight() * 0.5F + font.ascent(fontSize) * 0.5F;
+            font.draw(graphics, this.label, getX(), baseline, fontSize,
                     this.active ? ModernTheme.TEXT : ModernTheme.TEXT_HINT);
         }
     }

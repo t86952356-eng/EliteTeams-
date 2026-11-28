@@ -178,10 +178,11 @@ public class ModernEditBox extends AbstractWidget {
         this.setFocused(true);
         double relative = mouseX - (getX() + 10);
         ModernFont font = ModernFont.get();
+        float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
         int best = this.value.length();
         float bestDistance = Float.MAX_VALUE;
         for (int i = 0; i <= this.value.length(); i++) {
-            float width = font.width(this.value.substring(0, i), ModernTheme.FONT_TEXT);
+            float width = font.width(this.value.substring(0, i), fontSize);
             float distance = Math.abs(width - (float) relative);
             if (distance < bestDistance) {
                 bestDistance = distance;
@@ -203,26 +204,28 @@ public class ModernEditBox extends AbstractWidget {
                 getWidth() - 1.0F, getHeight() - 1.0F,
                 ModernTheme.RADIUS_FIELD - 0.5F, stroke, strokeColor);
 
-        float baseline = getY() + getHeight() * 0.5F + font.ascent(ModernTheme.FONT_TEXT) * 0.5F;
+        float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
+        float baseline = getY() + getHeight() * 0.5F + font.ascent(fontSize) * 0.5F;
         if (this.value.isEmpty()) {
             if (!this.hint.isEmpty()) {
                 font.draw(graphics, this.hint, getX() + 10.0F, baseline,
-                        ModernTheme.FONT_TEXT, ModernTheme.TEXT_HINT);
+                        fontSize, ModernTheme.TEXT_HINT);
             }
             return;
         }
-        // Keep the caret visible when text is longer than the field.
+        // Clip the text to the field and keep the caret visible: long
+        // content scrolls horizontally instead of drawing outside.
         float available = getWidth() - 20.0F;
         String beforeCursor = this.value.substring(0, this.cursor);
-        float caretOffset = font.width(beforeCursor, ModernTheme.FONT_TEXT);
+        float caretOffset = font.width(beforeCursor, fontSize);
+        float textWidth = font.width(this.value, fontSize);
         float scroll = 0.0F;
-        float textWidth = font.width(this.value, ModernTheme.FONT_TEXT);
         if (textWidth > available) {
-            scroll = Math.max(0.0F, caretOffset - available + 4.0F);
-            scroll = Math.min(scroll, Math.max(0.0F, textWidth - available));
+            scroll = Math.clamp(caretOffset - available * 0.7F, 0.0F, textWidth - available);
         }
         float textX = getX() + 10.0F - scroll;
-        font.draw(graphics, this.value, textX, baseline, ModernTheme.FONT_TEXT, ModernTheme.TEXT);
+        graphics.enableScissor(getX() + 2, getY() + 2, getX() + getWidth() - 2, getY() + getHeight() - 2);
+        font.draw(graphics, this.value, textX, baseline, fontSize, ModernTheme.TEXT);
         if (this.isFocused()) {
             boolean blink = (System.currentTimeMillis() / 500L) % 2L == 0L;
             if (blink) {
@@ -230,6 +233,7 @@ public class ModernEditBox extends AbstractWidget {
                         textX + caretOffset, getY() + getHeight() - 7.0F, 1.6F, ModernTheme.ACCENT);
             }
         }
+        graphics.disableScissor();
     }
 
     @Override

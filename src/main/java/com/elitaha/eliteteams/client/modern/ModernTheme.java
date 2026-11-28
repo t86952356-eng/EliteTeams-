@@ -49,6 +49,15 @@ public final class ModernTheme {
     public static final int RANK_OWNER = 0xFFF0B429;
     public static final int RANK_MEMBER = 0xFF9AA0A6;
 
+    // Presence and faces
+    public static final int ONLINE = 0xFF46B450;
+    public static final int OFFLINE = 0xFF6E7480;
+    public static final int FACE_FRAME = 0xFF3A3E4A;
+
+    // The two main-menu card accents on hover (orange / sky blue)
+    public static final int ACCENT_ORANGE = 0xFFF97316;
+    public static final int ACCENT_SKY = 0xFF38BDF8;
+
     // Strokes and effects
     public static final int STROKE = 0x38FFFFFF;
     public static final int STROKE_FOCUS = 0x80F5A623;
@@ -63,12 +72,32 @@ public final class ModernTheme {
     public static final float RADIUS_FIELD = 8.0F;
     public static final float RADIUS_SMALL = 6.0F;
 
-    // Font sizes (GUI px)
+    // Font sizes (design units, multiplied by the dynamic UI scale)
     public static final int FONT_SMALL = 9;
     public static final int FONT_TEXT = 10;
     public static final int FONT_SUB = 12;
     public static final int FONT_TITLE = 15;
     public static final int FONT_BIG = 18;
+
+    // Dynamic UI scale: adapted to the actual window size by every screen
+    // (bigger windows get slightly bigger UI, small windows shrink it so
+    // panels never get cut off). Widgets ask for font sizes through fs().
+    private static volatile float scale = 1.0F;
+
+    public static void setScale(float value) {
+        scale = value;
+    }
+
+    public static float scale() {
+        return scale;
+    }
+
+    /**
+     * Scales a design font size to the current dynamic UI scale.
+     */
+    public static float fs(int designSize) {
+        return designSize * scale;
+    }
 
     // The 20 selectable team colors (ARGB), shared with the server side
     public static final int[] TEAM_COLORS = TeamColors.COLORS;

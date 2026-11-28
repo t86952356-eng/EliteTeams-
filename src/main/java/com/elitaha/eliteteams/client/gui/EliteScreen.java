@@ -13,28 +13,56 @@ import net.minecraft.util.Mth;
  * Base class of every EliteTeams screen: a large rounded dark panel with
  * a smooth border, a dim background, a fading status line and shared
  * helpers. All drawing goes through the modern (non-pixelated) system.
+ *
+ * Dynamic sizing: screens define their design size (at scale 1.0). The
+ * panel is scaled to the actual window: large screens get a slightly
+ * bigger panel, small screens (or a high GUI scale) shrink it so the
+ * panel always fits completely. Font sizes and icons follow the same
+ * scale through ModernTheme.
  */
 public abstract class EliteScreen extends Screen {
-    protected final int panelWidth;
-    protected final int panelHeight;
-    protected int panelX;
-    protected int panelY;
+    private final int designWidth;
+    private final int designHeight;
+    private float statusAlpha;
     private String status = "";
     private int statusColor = ModernTheme.TEXT_DIM;
     private long statusTime;
-    private float statusAlpha;
 
-    protected EliteScreen(Component title, int panelWidth, int panelHeight) {
+    protected int panelWidth;
+    protected int panelHeight;
+    protected int panelX;
+    protected int panelY;
+    protected float uiScale = 1.0F;
+
+    protected EliteScreen(Component title, int designWidth, int designHeight) {
         super(title);
-        this.panelWidth = panelWidth;
-        this.panelHeight = panelHeight;
+        this.designWidth = designWidth;
+        this.designHeight = designHeight;
     }
 
     @Override
     protected void init() {
+        // Window adaptation: how much space does the window give the
+        // design size? Values above 1 grow the panel a little (big
+        // screens), values below 1 shrink it (small windows / high GUI
+        // scale) so it always fits.
+        float fit = Math.min(
+                (this.width * 0.96F) / designWidth,
+                (this.height * 0.94F) / designHeight);
+        this.uiScale = Mth.clamp(fit, 0.40F, 1.35F);
+        this.panelWidth = Math.round(designWidth * this.uiScale);
+        this.panelHeight = Math.round(designHeight * this.uiScale);
         this.panelX = (this.width - this.panelWidth) / 2;
         this.panelY = (this.height - this.panelHeight) / 2;
+        ModernTheme.setScale(this.uiScale);
         layout();
+    }
+
+    /**
+     * Scales a design length by the dynamic UI scale.
+     */
+    protected float ui(float designLength) {
+        return designLength * this.uiScale;
     }
 
     /**
@@ -92,8 +120,8 @@ public abstract class EliteScreen extends Screen {
         ModernFont font = ModernFont.get();
         font.drawCentered(graphics, this.status,
                 this.panelX + this.panelWidth * 0.5F,
-                this.panelY + this.panelHeight - 26.0F,
-                ModernTheme.FONT_SMALL, color);
+                this.panelY + this.panelHeight - ui(26.0F),
+                ModernTheme.fs(ModernTheme.FONT_SMALL), color);
     }
 
     protected void showStatus(String text, int color) {
@@ -106,18 +134,19 @@ public abstract class EliteScreen extends Screen {
     protected void drawTitle(GuiGraphics graphics, String title, String subtitle) {
         ModernFont font = ModernFont.get();
         float centerX = this.panelX + this.panelWidth * 0.5F;
-        font.drawCentered(graphics, title, centerX, this.panelY + 24.0F, ModernTheme.FONT_TITLE, ModernTheme.TEXT);
+        font.drawCentered(graphics, title, centerX, this.panelY + ui(24.0F),
+                ModernTheme.fs(ModernTheme.FONT_TITLE), ModernTheme.TEXT);
         if (subtitle != null && !subtitle.isEmpty()) {
-            font.drawCentered(graphics, subtitle, centerX, this.panelY + 42.0F,
-                    ModernTheme.FONT_SMALL, ModernTheme.TEXT_DIM);
+            font.drawCentered(graphics, subtitle, centerX, this.panelY + ui(42.0F),
+                    ModernTheme.fs(ModernTheme.FONT_SMALL), ModernTheme.TEXT_DIM);
         }
     }
 
     protected void drawFooter(GuiGraphics graphics, String text) {
         ModernFont.get().drawCentered(graphics, text,
                 this.panelX + this.panelWidth * 0.5F,
-                this.panelY + this.panelHeight - 12.0F,
-                ModernTheme.FONT_SMALL, ModernTheme.TEXT_HINT);
+                this.panelY + this.panelHeight - ui(12.0F),
+                ModernTheme.fs(ModernTheme.FONT_SMALL), ModernTheme.TEXT_HINT);
     }
 
     @Override

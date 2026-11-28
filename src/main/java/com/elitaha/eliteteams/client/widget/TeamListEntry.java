@@ -13,7 +13,8 @@ import net.minecraft.util.Mth;
 
 /**
  * One row of the JoinTeam list: the team name in its own color, a
- * public/private badge with an icon and the member count.
+ * public/private badge with an icon and the member count (n/max). Full
+ * teams show a red "Full" badge and cannot be clicked.
  */
 public class TeamListEntry extends AbstractWidget {
     public interface OnPress {
@@ -22,16 +23,23 @@ public class TeamListEntry extends AbstractWidget {
 
     private final OnPress onPress;
     private final ClientTeamState.TeamInfo team;
+    private final int maxMembers;
     private float hoverAmount;
 
-    public TeamListEntry(int x, int y, int width, int height, ClientTeamState.TeamInfo team, OnPress onPress) {
+    public TeamListEntry(int x, int y, int width, int height, ClientTeamState.TeamInfo team,
+                         int maxMembers, OnPress onPress) {
         super(x, y, width, height, Component.literal(team.name()));
         this.team = team;
+        this.maxMembers = maxMembers;
         this.onPress = onPress;
     }
 
     public ClientTeamState.TeamInfo team() {
         return this.team;
+    }
+
+    public boolean full() {
+        return this.team.members() >= this.maxMembers;
     }
 
     public void position(int x, int y) {
@@ -44,7 +52,7 @@ public class TeamListEntry extends AbstractWidget {
     }
 
     public void press() {
-        if (this.onPress != null) {
+        if (this.onPress != null && !full()) {
             this.onPress.onPress(this);
         }
     }
@@ -63,9 +71,11 @@ public class TeamListEntry extends AbstractWidget {
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        boolean hovered = this.isMouseOver(mouseX, mouseY);
+        boolean full = full();
+        boolean hovered = this.isMouseOver(mouseX, mouseY) && !full;
         this.hoverAmount = Mth.lerp(0.3F, this.hoverAmount, hovered ? 1.0F : 0.0F);
-        int background = ModernButton.blend(ModernTheme.CARD_BG, ModernTheme.CARD_BG_HOVER, this.hoverAmount);
+        int background = ModernButton.blend(ModernTheme.CARD_BG,
+                full ? ModernTheme.CARD_BG : ModernTheme.CARD_BG_HOVER, this.hoverAmount);
         ModernGraphics.fillRoundRect(graphics, getX(), getY(), getWidth(), getHeight(),
                 ModernTheme.RADIUS_SMALL, background);
 
@@ -73,33 +83,39 @@ public class TeamListEntry extends AbstractWidget {
         float x = getX();
         float y = getY();
         float h = getHeight();
+        float nameSize = ModernTheme.fs(ModernTheme.FONT_SUB);
+        float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
 
         // Color chip
         ModernGraphics.fillRoundRect(graphics, x + 10.0F, y + h * 0.5F - 8.0F, 16.0F, 16.0F,
                 4.0F, this.team.color());
 
-        String name = truncate(this.team.name(), font, 130.0F, ModernTheme.FONT_SUB);
-        font.draw(graphics, name, x + 36.0F, y + h * 0.5F + font.ascent(ModernTheme.FONT_SUB) * 0.5F - 3.0F,
-                ModernTheme.FONT_SUB, this.team.color());
+        float textWidth = this.full() ? 150.0F : 180.0F;
+        String name = truncate(this.team.name(), font, textWidth * ModernTheme.scale(), nameSize);
+        font.draw(graphics, name, x + 36.0F,
+                y + h * 0.5F + font.ascent(nameSize) * 0.5F - 3.0F,
+                nameSize, this.team.color());
 
-        // Right side: member count + type badge
-        String members = this.team.members() + (this.team.members() == 1 ? " member" : " members");
-        float membersWidth = font.width(members, ModernTheme.FONT_SMALL);
+        // Right side: member count + type/full badge
+        String members = this.team.members() + "/" + this.maxMembers;
+        float membersWidth = font.width(members, smallSize);
         font.draw(graphics, members, x + getWidth() - 12.0F - membersWidth,
-                y + h * 0.5F + font.ascent(ModernTheme.FONT_SMALL) * 0.5F - 3.0F,
-                ModernTheme.FONT_SMALL, ModernTheme.TEXT_HINT);
+                y + h * 0.5F + font.ascent(smallSize) * 0.5F - 3.0F,
+                smallSize, full ? ModernTheme.RED : ModernTheme.TEXT_HINT);
 
-        String type = this.team.open() ? "Public" : "Private";
-        Icons.Type typeIcon = this.team.open() ? Icons.Type.GLOBE : Icons.Type.LOCK;
-        int typeColor = this.team.open() ? ModernTheme.GREEN : ModernTheme.TEXT_DIM;
-        float typeWidth = font.width(type, ModernTheme.FONT_SMALL);
-        float badgeX = x + getWidth() - 16.0F - membersWidth - 8.0F - typeWidth - 14.0F;
-        Icons.draw(graphics, typeIcon, badgeX, y + h * 0.5F - 1.5F, 11.0F, typeColor, 1.4F);
-        font.draw(graphics, type, badgeX + 9.0F, y + h * 0.5F + font.ascent(ModernTheme.FONT_SMALL) * 0.5F - 1.5F,
-                ModernTheme.FONT_SMALL, typeColor);
+        String type = full ? "Full" : this.team.open() ? "Public" : "Private";
+        Icons.Type typeIcon = full ? Icons.Type.CROSS : this.team.open() ? Icons.Type.GLOBE : Icons.Type.LOCK;
+        int typeColor = full ? ModernTheme.RED
+                : this.team.open() ? ModernTheme.GREEN : ModernTheme.TEXT_DIM;
+        float typeWidth = font.width(type, smallSize);
+        float badgeX = x + getWidth() - 16.0F - membersWidth - 8.0F - typeWidth - 16.0F;
+        Icons.draw(graphics, typeIcon, badgeX, y + h * 0.5F - 1.5F, 11.0F * ModernTheme.scale(),
+                typeColor, 1.4F * ModernTheme.scale());
+        font.draw(graphics, type, badgeX + 9.0F * ModernTheme.scale(),
+                y + h * 0.5F + font.ascent(smallSize) * 0.5F - 1.5F, smallSize, typeColor);
     }
 
-    private static String truncate(String text, ModernFont font, float maxWidth, int size) {
+    private static String truncate(String text, ModernFont font, float maxWidth, float size) {
         if (font.width(text, size) <= maxWidth) {
             return text;
         }

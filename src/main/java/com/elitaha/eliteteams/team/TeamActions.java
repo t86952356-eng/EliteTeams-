@@ -31,6 +31,10 @@ public class TeamActions {
                 .append(Component.literal(text).withStyle(ChatFormatting.WHITE));
     }
 
+    private static int maxMembers() {
+        return EliteTeamsConfig.maxTeamMembers();
+    }
+
     // ------------------------------------------------------------------
     // GUI action routing
     // ------------------------------------------------------------------
@@ -49,6 +53,7 @@ public class TeamActions {
             case TeamActionPayload.ACTION_ACCEPT -> acceptRequest(player, payload.s1());
             case TeamActionPayload.ACTION_REJECT -> rejectRequest(player, payload.s1());
             case TeamActionPayload.ACTION_LEAVE -> leave(player);
+            case TeamActionPayload.ACTION_UPDATE -> updateTeam(player, payload.s1(), payload.i1(), payload.b1());
             default -> {
             }
         }
@@ -74,24 +79,33 @@ public class TeamActions {
                 }
             }
             return new TeamDataPayload(openScreen, status == null ? "" : status, false,
-                    "", 0, false, false, List.of(), List.of(), List.of(), entries);
+                    "", 0, false, false, List.of(), List.of(), List.of(), entries, maxMembers());
         }
         boolean isOwner = team.isOwner(player.getUUID());
+        PlayerStatsManager stats = EliteTeams.getPlayerStats();
         List<TeamDataPayload.MemberEntry> members = new ArrayList<>();
+        // Owner first, then the other members in join order (rank-based
+        // ordering will come with the future rank system).
         for (UUID memberId : team.getMembers()) {
-            members.add(new TeamDataPayload.MemberEntry(
-                    team.getMemberName(memberId),
-                    memberId,
-                    team.isOwner(memberId),
-                    player.getServer().getPlayerList().getPlayer(memberId) != null));
+            if (team.isOwner(memberId)) {
+                members.add(toMemberEntry(team, memberId, stats));
+            }
+        }
+        for (UUID memberId : team.getMembers()) {
+            if (!team.isOwner(memberId)) {
+                members.add(toMemberEntry(team, memberId, stats));
+            }
         }
         List<TeamDataPayload.ChatEntry> messages = new ArrayList<>();
-        for (Team.ChatMessage message : team.getMessages()) {
-            messages.add(new TeamDataPayload.ChatEntry(
-                    message.senderName(),
-                    message.senderId(),
-                    team.isOwner(message.senderId()),
-                    message.text()));
+        TeamMessages messageStore = EliteTeams.getTeamMessages();
+        if (messageStore != null) {
+            for (TeamMessages.StoredMessage message : messageStore.getMessages(team.getId())) {
+                messages.add(new TeamDataPayload.ChatEntry(
+                        message.senderName(),
+                        message.senderId(),
+                        message.owner(),
+                        message.text()));
+            }
         }
         List<TeamDataPayload.RequestEntry> requests = new ArrayList<>();
         if (isOwner) {
@@ -104,7 +118,17 @@ public class TeamActions {
                 TeamColors.color(team.getColorIndex()),
                 team.isOpen(),
                 isOwner,
-                members, messages, requests, List.of());
+                members, messages, requests, List.of(), maxMembers());
+    }
+
+    private static TeamDataPayload.MemberEntry toMemberEntry(Team team, UUID memberId, PlayerStatsManager stats) {
+        return new TeamDataPayload.MemberEntry(
+                team.getMemberName(memberId),
+                memberId,
+                team.isOwner(memberId),
+                findPlayer(memberId) != null,
+                stats == null ? 0L : stats.getPlaytimeMillis(memberId),
+                stats == null ? 0L : stats.getJumps(memberId));
     }
 
     public static void sendSnapshot(ServerPlayer player, String status, int openScreen) {
@@ -197,7 +221,8 @@ public class TeamActions {
             }
             return;
         }
-        manager.createTeam(player.getUUID(), player.getGameProfile().getName(), name, colorIndex, open);
+        int safeColor = Math.max(0, Math.min(colorIndex, TeamColors.COLORS.length - 1));
+        manager.createTeam(player.getUUID(), player.getGameProfile().getName(), name, safeColor, open);
         if (fromGui) {
             sendSnapshot(player, "Team \"" + name + "\" created!", TeamDataPayload.OPEN_CHAT);
         } else {
@@ -224,8 +249,9 @@ public class TeamActions {
                     TeamDataPayload.OPEN_JOIN);
             return;
         }
-        if (team.getMembers().size() >= TeamManager.MAX_MEMBERS) {
-            sendSnapshot(player, "This team is full.", TeamDataPayload.OPEN_JOIN);
+        if (team.getMembers().size() >= maxMembers()) {
+            sendSnapshot(player, "This team is full (" + team.getMembers().size() + "/"
+                    + maxMembers() + ").", TeamDataPayload.OPEN_JOIN);
             return;
         }
         manager.addMember(team, player.getUUID(), player.getGameProfile().getName());
@@ -253,13 +279,14 @@ public class TeamActions {
                     "You joined \"" + team.getName() + "\"!", TeamDataPayload.OPEN_CHAT);
             return;
         }
+        if (team.getMembers().size() >= maxMembers()) {
+            sendSnapshot(player, "This team is full (" + team.getMembers().size() + "/"
+                    + maxMembers() + ").", TeamDataPayload.OPEN_JOIN);
+            return;
+        }
         if (team.hasRequest(player.getUUID())) {
             sendSnapshot(player, "You already sent a join request to this team.",
                     TeamDataPayload.OPEN_JOIN);
-            return;
-        }
-        if (team.getMembers().size() >= TeamManager.MAX_MEMBERS) {
-            sendSnapshot(player, "This team is full.", TeamDataPayload.OPEN_JOIN);
             return;
         }
         team.addJoinRequest(player.getUUID(), player.getGameProfile().getName());
@@ -301,6 +328,13 @@ public class TeamActions {
                     TeamDataPayload.OPEN_NONE);
             return;
         }
+        if (team.getMembers().size() >= maxMembers()) {
+            team.removeJoinRequest(requesterId);
+            manager.save();
+            broadcastTeamSnapshot(team, player.getUUID(), "Your team is full. Kick a member first.",
+                    TeamDataPayload.OPEN_NONE);
+            return;
+        }
         team.removeJoinRequest(requesterId);
         manager.addMember(team, requesterId, requester.getGameProfile().getName());
         broadcastTeamSnapshot(team, player.getUUID(),
@@ -336,16 +370,17 @@ public class TeamActions {
         if (message.length() > MAX_MESSAGE_LENGTH) {
             message = message.substring(0, MAX_MESSAGE_LENGTH);
         }
-        team.addChatMessage(new Team.ChatMessage(
-                player.getUUID(),
-                player.getGameProfile().getName(),
-                message,
-                System.currentTimeMillis()));
-        manager.save();
+        TeamMessages messageStore = EliteTeams.getTeamMessages();
+        boolean owner = team.isOwner(player.getUUID());
+        if (messageStore != null) {
+            messageStore.add(team.getId(), player.getUUID(),
+                    player.getGameProfile().getName(), owner, message);
+            messageStore.save();
+        }
         TeamChatPayload broadcast = new TeamChatPayload(
                 player.getGameProfile().getName(),
                 player.getUUID(),
-                team.isOwner(player.getUUID()),
+                owner,
                 message);
         for (UUID memberId : team.getMembers()) {
             ServerPlayer member = findPlayer(memberId);
@@ -355,6 +390,12 @@ public class TeamActions {
         }
     }
 
+    /**
+     * Leaves the team. When the owner leaves and other members remain,
+     * ownership is transferred to the member with the most playtime. When
+     * the owner is the last member the team (and its saved messages) is
+     * deleted completely.
+     */
     public static void leave(ServerPlayer player) {
         TeamManager manager = EliteTeams.getTeamManager();
         if (manager == null) {
@@ -365,33 +406,97 @@ public class TeamActions {
             sendSnapshot(player, "You are not in a team.", TeamDataPayload.OPEN_MAIN);
             return;
         }
-        if (team.isOwner(player.getUUID())) {
-            String teamName = team.getName();
-            manager.disbandTeam(team);
+        String teamName = team.getName();
+        if (team.isOwner(player.getUUID()) && team.getMembers().size() > 1) {
+            PlayerStatsManager stats = EliteTeams.getPlayerStats();
+            UUID heirId = null;
+            if (stats != null) {
+                List<UUID> candidates = new ArrayList<>();
+                for (UUID memberId : team.getMembers()) {
+                    if (!memberId.equals(player.getUUID())) {
+                        candidates.add(memberId);
+                    }
+                }
+                heirId = stats.findMostActive(candidates);
+            }
+            String heirName = heirId == null ? "Unknown" : team.getMemberName(heirId);
+            manager.removeMember(team, player.getUUID());
+            if (heirId != null) {
+                manager.transferOwnership(team, heirId);
+            }
+            sendSnapshot(player, "You left \"" + teamName + "\". Ownership was transferred to "
+                    + heirName + ".", TeamDataPayload.OPEN_MAIN);
             for (UUID memberId : team.getMembers()) {
-                if (memberId.equals(player.getUUID())) {
+                ServerPlayer member = findPlayer(memberId);
+                if (member == null) {
                     continue;
                 }
-                ServerPlayer member = findPlayer(memberId);
-                if (member != null) {
-                    sendSnapshot(member, "Team \"" + teamName + "\" was disbanded by its owner.",
-                            TeamDataPayload.OPEN_MAIN);
-                    member.sendSystemMessage(prefix("Team \"" + teamName + "\" was disbanded by its owner."));
+                if (memberId.equals(heirId)) {
+                    sendSnapshot(member, "You are now the owner of \"" + teamName
+                            + "\"!", TeamDataPayload.OPEN_CHAT);
+                    member.sendSystemMessage(prefix("You are now the owner of team \"" + teamName + "\"!"));
+                } else {
+                    sendSnapshot(member, "", TeamDataPayload.OPEN_NONE);
+                    member.sendSystemMessage(prefix("The previous owner left. "
+                            + heirName + " is the new owner of \"" + teamName + "\"."));
                 }
             }
-            sendSnapshot(player, "You left your team. As the owner, team \"" + teamName + "\" was disbanded.",
-                    TeamDataPayload.OPEN_MAIN);
-        } else {
-            String teamName = team.getName();
-            manager.removeMember(team, player.getUUID());
-            sendSnapshot(player, "You left team \"" + teamName + "\".", TeamDataPayload.OPEN_MAIN);
-            for (UUID memberId : team.getMembers()) {
-                ServerPlayer member = findPlayer(memberId);
-                if (member != null) {
-                    sendSnapshot(member, "", TeamDataPayload.OPEN_NONE);
-                }
+            return;
+        }
+        if (team.isOwner(player.getUUID())) {
+            // Last member: the team is disbanded and fully deleted.
+            TeamMessages messageStore = EliteTeams.getTeamMessages();
+            manager.disbandTeam(team);
+            if (messageStore != null) {
+                messageStore.removeTeam(team.getId());
+                messageStore.save();
+            }
+            sendSnapshot(player, "You left \"" + teamName + "\". You were the last member, "
+                    + "so the team was deleted.", TeamDataPayload.OPEN_MAIN);
+            return;
+        }
+        manager.removeMember(team, player.getUUID());
+        sendSnapshot(player, "You left team \"" + teamName + "\".", TeamDataPayload.OPEN_MAIN);
+        for (UUID memberId : team.getMembers()) {
+            ServerPlayer member = findPlayer(memberId);
+            if (member != null) {
+                sendSnapshot(member, "", TeamDataPayload.OPEN_NONE);
             }
         }
+    }
+
+    /**
+     * Team settings update from the owner screen: name, color and the
+     * public/private switch. Owner-only.
+     */
+    public static void updateTeam(ServerPlayer player, String rawName, int colorIndex, boolean open) {
+        TeamManager manager = EliteTeams.getTeamManager();
+        Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
+        if (team == null || !team.isOwner(player.getUUID())) {
+            return;
+        }
+        String name = team.getName();
+        String requested = rawName == null ? "" : rawName.trim();
+        if (!requested.isEmpty() && !requested.equals(team.getName())) {
+            if (!TeamManager.isValidName(requested)) {
+                sendSnapshot(player, "Invalid name. Use 3-24 letters, numbers, spaces, - or _.",
+                        TeamDataPayload.OPEN_NONE);
+                return;
+            }
+            if (manager.isNameTaken(requested)) {
+                sendSnapshot(player, "That team name already exists.", TeamDataPayload.OPEN_NONE);
+                return;
+            }
+            name = requested;
+        }
+        if (!name.equals(team.getName())) {
+            manager.renameTeam(team, name);
+        }
+        team.setColorIndex(Math.max(0, Math.min(colorIndex, TeamColors.COLORS.length - 1)));
+        team.setOpen(open);
+        manager.save();
+        broadcastTeamSnapshot(team, player.getUUID(), "Team settings saved.",
+                TeamDataPayload.OPEN_CHAT);
     }
 
     // ------------------------------------------------------------------
@@ -427,6 +532,11 @@ public class TeamActions {
         }
         if (manager.getTeamOf(target.getUUID()) != null) {
             sender.sendSystemMessage(prefix(target.getGameProfile().getName() + " is already in a team."));
+            return;
+        }
+        if (team.getMembers().size() >= maxMembers()) {
+            sender.sendSystemMessage(prefix("Your team is full (" + team.getMembers().size() + "/"
+                    + maxMembers() + "). Kick a member first."));
             return;
         }
         manager.setInvite(target.getUUID(), new TeamInvite(
@@ -471,8 +581,9 @@ public class TeamActions {
             player.sendSystemMessage(prefix("This invitation is no longer valid."));
             return;
         }
-        if (team.getMembers().size() >= TeamManager.MAX_MEMBERS) {
-            player.sendSystemMessage(prefix("This team is full."));
+        if (team.getMembers().size() >= maxMembers()) {
+            player.sendSystemMessage(prefix("This team is full (" + team.getMembers().size() + "/"
+                    + maxMembers() + ")."));
             return;
         }
         String playerName = player.getGameProfile().getName();
@@ -500,7 +611,7 @@ public class TeamActions {
         player.sendSystemMessage(prefix("Name: " + team.getName()));
         player.sendSystemMessage(prefix("Type: " + (team.isOpen() ? "Public" : "Private")));
         player.sendSystemMessage(prefix("Owner: " + team.getMemberName(team.getOwnerId())));
-        player.sendSystemMessage(prefix("Members (" + team.getMembers().size() + "): "
+        player.sendSystemMessage(prefix("Members (" + team.getMembers().size() + "/" + maxMembers() + "): "
                 + String.join(", ", team.getMemberNames())));
     }
 

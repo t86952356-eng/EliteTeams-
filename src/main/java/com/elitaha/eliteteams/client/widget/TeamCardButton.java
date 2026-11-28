@@ -9,15 +9,25 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import org.joml.Quaternionf;
 
 /**
- * A large action card for the main EliteTeams menu: a smooth panel with a
- * circular icon badge, a big title and a short description line.
+ * A large horizontal action card for the main EliteTeams menu: a smooth
+ * panel with a circular icon badge on the left, a big title and a short
+ * description.
+ *
+ * Hover animation: the card smoothly grows a little, its border turns
+ * into the accent color, a soft 20% accent tint fills the card (under
+ * the icon and text), and a diagonal light band repeatedly sweeps
+ * across the card like a glass gleam.
  */
 public class TeamCardButton extends AbstractWidget {
     public interface OnPress {
         void onPress(TeamCardButton button);
     }
+
+    private static final long SHINE_PERIOD_MS = 1500L;
+    private static final float HOVER_SCALE = 1.04F;
 
     private final OnPress onPress;
     private final Icons.Type icon;
@@ -25,6 +35,7 @@ public class TeamCardButton extends AbstractWidget {
     private final String subtitle;
     private final int accent;
     private float hoverAmount;
+    private long hoverStart;
 
     public TeamCardButton(int x, int y, int width, int height, Icons.Type icon,
                           String title, String subtitle, int accent, OnPress onPress) {
@@ -45,30 +56,97 @@ public class TeamCardButton extends AbstractWidget {
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.hoverAmount = Mth.lerp(0.25F, this.hoverAmount, this.isHovered() ? 1.0F : 0.0F);
-        int background = ModernButton.blend(ModernTheme.CARD_BG, ModernTheme.CARD_BG_HOVER, this.hoverAmount);
-        float lift = this.hoverAmount * 1.5F;
-        float x = getX();
-        float y = getY() - lift;
+        boolean hovered = this.isHovered();
+        if (hovered && this.hoverAmount < 0.02F) {
+            this.hoverStart = System.currentTimeMillis();
+        }
+        this.hoverAmount = Mth.lerp(0.22F, this.hoverAmount, hovered ? 1.0F : 0.0F);
+        float eased = easeOut(this.hoverAmount);
+
+        float scale = 1.0F + (HOVER_SCALE - 1.0F) * eased;
+        float baseX = getX();
+        float baseY = getY();
         float w = getWidth();
         float h = getHeight();
+        float cx = baseX + w * 0.5F;
+        float cy = baseY + h * 0.5F;
+        float x = cx - (w * scale) * 0.5F;
+        float y = cy - (h * scale) * 0.5F;
+        w *= scale;
+        h *= scale;
+
+        // Card surface
+        int background = ModernButton.blend(ModernTheme.CARD_BG, ModernTheme.CARD_BG_HOVER, eased);
         ModernGraphics.fillRoundRect(graphics, x, y, w, h, ModernTheme.RADIUS_CARD, background);
+        // Soft 20% accent tint under the text and icon
+        int tint = (this.accent & 0x33FFFFFF) | (this.accent & 0xFF000000);
+        ModernGraphics.fillRoundRect(graphics, x, y, w, h, ModernTheme.RADIUS_CARD,
+                ModernButton.blend(ModernTheme.CARD_BG, tint, eased));
+
+        // Diagonal gleam sweeping across the card while hovered
+        if (eased > 0.04F) {
+            drawShine(graphics, x, y, w, h, eased);
+        }
+
+        // Border turns into the accent color on hover
         ModernGraphics.strokeRoundRect(graphics, x + 1.0F, y + 1.0F, w - 2.0F, h - 2.0F,
-                ModernTheme.RADIUS_CARD - 1.0F, 1.0F,
-                ModernButton.blend(ModernTheme.STROKE, this.accent & 0x60FFFFFF | (this.accent & 0xFF000000),
-                        this.hoverAmount));
+                ModernTheme.RADIUS_CARD - 1.0F, 1.2F,
+                ModernButton.blend(ModernTheme.STROKE, this.accent, eased));
 
+        // Content, scaled with the card
         ModernFont font = ModernFont.get();
-        float cx = x + w * 0.5F;
-        float circleY = y + 44.0F;
-        int badge = ModernButton.blend((this.accent & 0xFF000000) | 0x00242730,
-                this.accent & 0x30FFFFFF | (this.accent & 0xFF000000), this.hoverAmount * 0.6F);
-        ModernGraphics.fillCircle(graphics, cx, circleY, 22.0F, badge);
-        Icons.draw(graphics, this.icon, cx, circleY, 22.0F, this.accent, 2.2F);
+        float titleSize = ModernTheme.fs(ModernTheme.FONT_BIG);
+        float subtitleSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
+        float badgeRadius = Math.min(h * 0.30F, 24.0F * ModernTheme.scale());
+        float iconX = x + w * 0.5F - (contentWidth(font, titleSize, subtitleSize) + badgeRadius * 2.0F
+                + 14.0F * ModernTheme.scale()) * 0.5F + badgeRadius;
+        float badgeY = cy;
 
-        font.drawCentered(graphics, this.title, cx, y + 82.0F, ModernTheme.FONT_BIG, ModernTheme.TEXT);
-        font.drawCentered(graphics, this.subtitle, cx, y + 104.0F,
-                ModernTheme.FONT_SMALL, ModernTheme.TEXT_DIM);
+        int badge = ModernButton.blend((this.accent & 0xFF000000) | 0x00242730,
+                this.accent & 0x30FFFFFF | (this.accent & 0xFF000000), eased * 0.6F);
+        ModernGraphics.fillCircle(graphics, iconX, badgeY, badgeRadius, badge);
+        Icons.draw(graphics, this.icon, iconX, badgeY, badgeRadius * 1.5F, this.accent,
+                2.2F * ModernTheme.scale());
+
+        float textX = iconX + badgeRadius + 14.0F * ModernTheme.scale();
+        float titleBaseline = badgeY - 3.0F * ModernTheme.scale();
+        float subtitleBaseline = badgeY + subtitleSize + 7.0F * ModernTheme.scale();
+        font.draw(graphics, this.title, textX, titleBaseline, titleSize, ModernTheme.TEXT);
+        font.draw(graphics, this.subtitle, textX, subtitleBaseline, subtitleSize, ModernTheme.TEXT_DIM);
+    }
+
+    private float contentWidth(ModernFont font, float titleSize, float subtitleSize) {
+        float titleWidth = font.width(this.title, titleSize);
+        float subtitleWidth = font.width(this.subtitle, subtitleSize);
+        return Math.max(titleWidth, subtitleWidth);
+    }
+
+    /**
+     * The glass gleam: a soft diagonal light band sweeps from the left
+     * edge to the right edge, repeating while the card is hovered.
+     */
+    private void drawShine(GuiGraphics graphics, float x, float y, float w, float h, float eased) {
+        long time = (System.currentTimeMillis() - this.hoverStart) % SHINE_PERIOD_MS;
+        float progress = time / (float) SHINE_PERIOD_MS;
+        float bandWidth = Math.max(14.0F * ModernTheme.scale(), w * 0.10F);
+        float travel = w + bandWidth * 3.0F;
+        // Local band center X inside the rotated space (origin = card center)
+        float localX = -w * 0.5F - bandWidth * 1.5F + progress * travel;
+
+        graphics.enableScissor((int) x, (int) y, (int) (x + w), (int) (y + h));
+        graphics.pose().pushPose();
+        graphics.pose().translate(x + w * 0.5F, y + h * 0.5F, 0.0F);
+        graphics.pose().rotate(new Quaternionf().rotationZ((float) Math.toRadians(28.0)));
+        float bandH = (w + h) * 1.5F;
+        int coreColor = ModernButton.blend(0x00FFFFFF, 0x40FFFFFF, eased);
+        ModernGraphics.fillRoundRect(graphics, localX - bandWidth * 0.5F,
+                -bandH * 0.5F, bandWidth, bandH, bandWidth * 0.5F, coreColor);
+        graphics.pose().popPose();
+        graphics.disableScissor();
+    }
+
+    private static float easeOut(float t) {
+        return 1.0F - (1.0F - t) * (1.0F - t);
     }
 
     @Override

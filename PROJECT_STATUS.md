@@ -10,15 +10,15 @@
 - **إصدار اللعبة**: Minecraft 1.21.1 (مع وضع خطة مستقبلية لدعم أكثر من إصدار لاحقاً)
 - **نظام التحميل**: NeoForge (إصدار 21.1.x)
 - **المطور**: EliteTaha
-- **لغة محتوى المود**: الإنجليزية بالكامل (الرسائل، القوائم، الأزرار)
-- **الفكرة**: نظام فرق منافس لمود FTB Teams الشهير — إنشاء الفرق عبر واجهة حديثة غير بكسلية أو الأوامر، فرق عامة (دخول مباشر) وخاصة (طلبات انضمام أو دعوات)، ودردشة خاصة داخل الفريق كأنها مجموعة دردشة.
+- **لغة محتوى المود**: الإنجليزية بالكامل (الرسائل، القوائم، الأزرار) — ما عدا أن الواجهة تدعم كتابة/عرض النصوص العربية داخل الدردشة والحقول.
+- **الفكرة**: نظام فرق منافس لمود FTB Teams الشهير — إنشاء الفرق عبر واجهة حديثة غير بكسلية أو الأوامر، فرق عامة (دخول مباشر) وخاصة (طلبات انضمام أو دعوات)، ودردشة خاصة داخل الفريق كأنها مجموعة دردشة مع قسم أعضاء وإحصائيات.
 - **الأوامر الحالية** (الاسم يبدأ بـ EliteTeams بحرفين كبيرين — حساس لحالة الأحرف):
-  - `/EliteTeams` — يفتح الواجهة المناسبة تلقائياً (لا فريق → القائمة الرئيسية، له فريق → شاشة دردشة الفريق)
+  - `/EliteTeams` — يفتح الواجهة المناسبة تلقائياً (لا فريق → القائمة الرئيسية، له فريق → شاشة الفريق والدردشة)
   - `/EliteTeams menu` — نفس السابق
   - `/EliteTeams create <name> [color 0-19] [public|private]` — إنشاء فريق بالأوامر (الوسائط الاختيارية: رقم اللون ثم النوع؛ الافتراضي color=3 وprivate)
   - `/EliteTeams invite <player>` — دعوة لاعب (المالك فقط) — الاقتراحات تعرض أسماء المتصلين فقط بدون @a و@s و@p و@e
   - `/EliteTeams join` — الانضمام لآخر دعوة مستلمة (يُستخدم عبر زر النقر في الشات)
-  - `/EliteTeams leave` — الخروج من الفريق (الخروج كمالك يحل الفريق)
+  - `/EliteTeams leave` — الخروج المباشر من الفريق (المالك: تنقل الملكية لأكثر عضو ساعات لعب، وإن لم يوجد أعضاء يُحذف الفريق نهائياً حتى من الملفات)
   - `/EliteTeams info` — معلومات الفريق في الشات
 
 ---
@@ -38,7 +38,8 @@
 9. **الإصدار المستهدف 1.21.1 على NeoForge**، مع وضع دعم عدة إصدارات في الحسبان عند الكتابة (عزل الأجزاء المتعلقة بإصدارات اللعبة داخل ملفات قليلة لتسهيل ذلك مستقبلاً).
 10. **اسم الأمر يبدأ بـ EliteTeams** (حرف E وT كبيران). Brigadier حساس لحالة الأحرف، لذا الكتابة /eliteteams لن تعمل.
 11. **اقتراحات أمر invite تعرض أسماء اللاعبين المتصلين فقط** (بدون محددات @a/@s/@p/@e).
-12. **ثيم الواجهة الحديث (ModernUI) أصبح هو النظام المعتمد** لكل قوائم المود الحالية والمستقبلية (تم تنفيذه في v1.2.0). لا بكسل إطلاقاً: خلفيات بتقوس ناعم + خط Inter حديث. **أي شاشة GUI جديدة للمود يجب أن تُبنى بهذا النظام حصراً** — الدليل الكامل في القسم ④-ثانياً.
+12. **ثيم الواجهة الحديث (ModernUI) هو النظام المعتمد** لكل قوائم المود الحالية والمستقبلية. لا بكسل إطلاقاً: خلفيات بتقوس ناعم + خط Inter للاتيني وNoto Sans Arabic للعربي. **أي شاشة GUI جديدة للمود يجب أن تُبنى بهذا النظام حصراً** — الدليل الكامل في القسم ④-ثانياً.
+13. **الأحجام الديناميكية إلزامية**: كل شاشة تعرّف حجم تصميمي (design size) ويقوم EliteScreen تلقائياً بتحجيمه حسب نافذة اللعبة (شاشات كبيرة = تكبير بسيط حتى 1.35x، نوافذ صغيرة/مقياس GUI عالي = تصغير حتى 0.4x بحيث لا تُقص القائمة أبداً). النصوص عبر ModernTheme.fs() والأبعاد عبر ui() — لا تكتب أحجاماً ثابتة بدون تحجيم.
 
 ---
 
@@ -55,7 +56,7 @@
 6. يرفع الـ jar كـ artifact باسم `EliteTeams-build`.
 
 **ملف `.github/workflows/release.yml` (الإصدارات)**:
-1. يعمل تلقائياً عند رفع tag يبدأ بـ `v` (مثال: `v1.2.0`).
+1. يعمل تلقائياً عند رفع tag يبدأ بـ `v` (مثال: `v1.3.0`).
 2. ينفذ نفس خطوات البناء، يحذف jars الإضافية، ينشئ zip للسورس عبر `git archive`، وينشئ GitHub Release عبر `softprops/action-gh-release` يرفق الجار + السورس + نص التشانجلوج من ملف `release_notes.md`.
 
 **لعمل إصدار جديد**: حدّث `mod_version` في `gradle.properties` + حدّث `release_notes.md`، ثم: `git tag vX.Y.Z && git push origin vX.Y.Z`.
@@ -66,155 +67,171 @@
 
 ### أولاً: البنية العامة
 
-- **التقنيات**: Java 21، NeoForge 21.1.267، ModDevGradle 2.0.148، Gradle 9.2.1 (wrapper)، Parchment mappings 2024.11.17، Gson (مضمن في اللعبة)، خط Inter (ترخيص OFL مرفق في `assets/eliteteams/font/OFL-LICENSE.txt`).
+- **التقنيات**: Java 21، NeoForge 21.1.267، ModDevGradle 2.0.148، Gradle 9.2.1 (wrapper)، Parchment mappings 2024.11.17، Gson (مضمن في اللعبة)، خط Inter (OFL) + خط Noto Sans Arabic (OFL) — الرخصتان مرفقتان في `assets/eliteteams/font/`.
 - **بنية الحزم** (`src/main/java/com/elitaha/eliteteams/`):
-  - `EliteTeams.java` — المدخل الرئيسي (@Mod): تسجيل payloads الثلاثة، أحداث السيرفر (بدء/إيقاف/دخول لاعبين)، ومخزن مرجع السيرفر عبر `getServer()`.
+  - `EliteTeams.java` — المدخل الرئيسي (@Mod): تسجيل payloads، أحداث السيرفر (بدء/إيقاف/دخول/خروج لاعبين/قفز/تيك الحفظ الدوري)، ومخازن المرجع (teamManager/teamMessages/playerStats) عبر getters.
   - `command/EliteTeamsCommand.java` — شجرة أوامر Brigadier.
-  - `team/Team.java` — كيان الفريق: اللون (colorIndex 0-19)، النوع (open: عام/خاص)، الأعضاء، طلبات الانضمام (JoinRequest)، سجل الدردشة (ChatMessage بحد 100 رسالة محفوظة) + JSON.
+  - `team/Team.java` — كيان الفريق: اللون (colorIndex 0-19)، النوع (open: عام/خاص)، المالك (قابل للتغيير لنقل الملكية)، الاسم (قابل للتغيير)، الأعضاء، طلبات الانضمام + JSON (بدون رسائل — انتقلت لملفها).
   - `team/TeamInvite.java` — سجل دعوة (نظام الدعوات في الشات).
-  - `team/TeamManager.java` — المدير: الفهرسة والحفظ/التحميل + حد أعضاء MAX_MEMBERS=50.
-  - `team/TeamColors.java` — جدول الـ 20 لوناً (ARGB) مشترك بين الخادم والعميل (الخادم يخزن index فقط).
-  - `team/TeamActions.java` — كل منطق الخادم: handleAction لموجّه أفعال الواجهة، بناء snapshots، بث البيانات، الدردشة، الطلبات، الإنشاء، الانضمام، الخروج، + نظام الدعوات للأوامر.
-  - `network/TeamActionPayload.java` — C2S مظروف أفعال عام: (action, s1, s2, i1, b1) + دوال ترميز مساعدة (readSmallUtf/writeSmallUtf/readVarInt/writeVarInt/readUuid/writeUuid) — **ByteBuf الخام لا يملك readUtf/readVarInt في Netty لذا الترميز يدوي مضمّن هنا**.
-  - `network/TeamDataPayload.java` — S2C snapshot كامل: (openScreen, status, hasTeam + بيانات الفريق [اسم/لون/نوع/هل مالك/أعضاء/رسائل/طلبات] أو قائمة كل الفرق [اسم/لون/نوع/عدد أعضاء]).
+  - `team/TeamManager.java` — المدير: الفهرسة والحفظ/التحميل (pretty JSON) + ترحيل تلقائي للرسائل القديمة من teams.json إلى ملف الرسائل + transferOwnership + renameTeam.
+  - `team/TeamMessages.java` — مخزن رسائل الدردشة المنفصل (teams_messages.json): لكل فريق قائمة رسائل بمعرف رقمي id متزايد + sender + name + owner (الرتبة وقت الإرسال) + time + text، **حد 50 رسالة لكل فريق** (عند التجاوز تُحذف الأقدم).
+  - `team/TeamColors.java` — جدول الـ 20 لوناً (ARGB) مشترك بين الخادم والعميل.
+  - `team/TeamActions.java` — كل منطق الخادم: handleAction، snapshots (بترتيب: المالك أولاً ثم الأعضاء)، الدردشة عبر المخزن المنفصل، الطلبات، الإنشاء، الانضمام، الخروج (نقل ملكية/حذف)، إعدادات المالك (updateTeam)، + نظام الدعوات للأوامر. كل حدود الأعضاء من EliteTeamsConfig.
+  - `team/PlayerStatsManager.java` — إحصائيات اللاعبين الكلية (player_stats.json): ساعات اللعب (تُحسب من وقت الدخول + إجمالي مخزن؛ تُطوى عند الخروج/الإيقاف) وعدد القفزات (LivingJumpEvent) + الحفظ الدوري كل 5 دقائق + findMostActive لنقل الملكية.
+  - `team/EliteTeamsConfig.java` — إعدادات السيرفر الشاملة من config/EliteTeams/service_config.json: حالياً maxTeamMembers (افتراضي 4، حد صلب 100). يُنشأ الملف تلقائياً عند أول تشغيل.
+  - `network/TeamActionPayload.java` — C2S مظروف أفعال عام: (action, s1, s2, i1, b1) + دوال ترميز يدوية (readSmallUtf/writeSmallUtf/readVarInt/writeVarInt/readUuid/writeUuid/readVarLong/writeVarLong).
+  - `network/TeamDataPayload.java` — S2C snapshot كامل + maxMembers + MemberEntry به playtimeMillis/jumps.
   - `network/TeamChatPayload.java` — S2C رسالة دردشة جديدة تُبث لكل الأعضاء المتصلين.
-  - `client/ClientPayloadHandlers.java` — معالجات payloads على العميل: تحديث ClientTeamState + فتح/تحديث الشاشات.
-  - `client/EliteTeamsClient.java` — زر "Teams" في الإنفنتوري (يرسل طلب menu للسيرفر فيرد الـ snapshot).
-  - `client/gui/EliteScreen.java` — القاعدة: لوحة دائرية داكنة + dim + سطر حالة يتلاشى + drawTitle/drawFooter + isPauseScreen=false.
-  - `client/gui/TeamScreen.java` — القائمة الرئيسية 280×420: بطاقتا CreateTeam وJoinTeam الكبيرتان في المنتصف (لمن لا يملك فريقاً).
-  - `client/gui/CreateTeamScreen.java` — 280×420: حقل الاسم + شبكة 20 لوناً (5×4) + مفتاح Public/Pill Switch + زر Create + Back.
-  - `client/gui/TeamChatScreen.java` — 340×420: شاشة الفريق الرئيسية (الدردشة): وجوه دائرية من سكنات اللاعبين + الاسم + (Owner ذهبي/Member رمادي) + نص الرسالة بلف سطرين + تمثيل تمرير + مربع كتابة + Send + زر Requests للمالك مع شارة عدد حمراء + زر Leave.
-  - `client/gui/JoinTeamScreen.java` — 280×420: قائمة كل الفرق (اسم بلون الفريق + Public/Private + عدد الأعضاء) مع تمرير وقص؛ عام = انضمام فوري، خاص = إرسال طلب.
-  - `client/gui/JoinRequestsScreen.java` — 280×420 (للمالك): كل طلب مع زر Accept أخضر وReject أحمر.
-  - `client/gui/ClientTeamState.java` — كاش ثابت client-side لآخر snapshot + الرسائل الحية؛ كل الشاشات تقرأ منه كل إطار.
-- **التخزين**: `world/eliteteams/teams.json` — يشمل الآن اللون والنوع والطلبات وسجل الدردشة.
-- **آلية البيانات (Snapshot)**: أي فعل في الواجهة يرسل TeamActionPayload → الخادم ينفذ ويرد بـ TeamDataPayload كامل (مع openScreen يحدد الشاشة: 1=رئيسية 2=إنشاء 3=دردشة 4=انضمام؛ 0=مجرد تحديث) + بث الرسائل الجديدة عبر TeamChatPayload لكل الأعضاء المتصلين. الردود الخاطئة تصل كـ status داخل الـ snapshot وتظهر كسطر حالة في الشاشة نفسها (بدون الشات).
+  - `client/ClientPayloadHandlers.java` — معالجات payloads على العميل.
+  - `client/EliteTeamsClient.java` — زر "Teams" في الإنفنتوري.
+  - `client/gui/EliteScreen.java` — القاعدة: **الحجم الديناميكي** (design size → uiScale حسب النافذة، ModernTheme.setScale) + لوحة دائرية داكنة + dim + سطر حالة + drawTitle/drawFooter + ui() helper.
+  - `client/gui/TeamScreen.java` — القائمة الرئيسية العريضة (840×420 تصميمي): بطاقتا CreateTeam وJoinTeam **بصف واحد** بأنميشنات hover.
+  - `client/gui/CreateTeamScreen.java` — 640×420: حقل الاسم + شبكة 20 لوناً (10×2) + مفتاح Public + زر الإنشاء.
+  - `client/gui/TeamChatScreen.java` — شاشة الفريق الرئيسية العريضة (860×440): **قسم أعضاء يسار** (وجه مربع مؤطر + نقطة اتصال + اسم ورتبة + ساعات وقفزات + تمرير) + شريط تنقل سفلي (Profile/Settings) + **دردشة يمين** ببطاقات رسائل ديناميكية الحجم (خلفية بحسب طول الرسالة والتفاف كامل) + مربع كتابة + زر Requests للمالك مع شارة + زر Leave يفتح تأكيداً.
+  - `client/gui/JoinTeamScreen.java` — 640×420: قائمة الفرق (اسم بلون + نوع + n/max) مع تمييز الفرق الممتلئة "Full" بلون أحمر وغير قابلة للنقر.
+  - `client/gui/JoinRequestsScreen.java` — 560×420 (للمالك): قبول/رفض.
+  - `client/gui/TeamSettingsScreen.java` — 640×420 (للمالك فقط): تغيير الاسم واللون والنوع العام/الخاص + حفظ (ACTION_UPDATE).
+  - `client/gui/ConfirmLeaveScreen.java` — 420×240: تحذير الخروج (نقل ملكية/حذف الفريق حسب الحالة) مع اسم العضو الأكثر نشاطاً.
+  - `client/gui/ProfileScreen.java` — 480×360: بروفايل عضو فارغ حالياً (وجه + اسم + "coming soon") — سيتطور مستقبلاً.
+  - `client/gui/ProfileNavButton.java` — زر التنقل Profile (وجه اللاعب نفسه + caption).
+  - `client/gui/FaceRenderer.java` — رسم وجه السكن **مربعاً مؤطراً** بتقوس بسيط (يصلح مشكلة المجهر) + نقطة الاتصال.
+  - `client/gui/ClientTeamState.java` — كاش client-side (أعضاء بساعات وقفزات + maxMembers + حد 50 رسالة).
+  - `client/modern/ModernFont.java` — **نظام الخط المزدوج**: Inter للاتيني + Noto Sans Arabic للعربي مع تشكيل (shaping) عبر layoutGlyphVector وRTL — انظر القسم ④-ثانياً.
+  - `client/modern/ModernGraphics.java`, `ModernTheme.java` (اللوان + scale + fs()), `Icons.java` (+GEAR ترس).
+  - `client/widget/ModernButton.java` (أحجام fs + سماكة أيقونة) — `ModernEditBox.java` (قص scissor + تمرير المؤشر) — `ModernToggleButton.java` — `ColorSwatch.java` — `TeamCardButton.java` (أنميشن hover: تكبير سلس + fill 20% + لمعان قطري) — `TeamListEntry.java` (n/max + شارة Full).
+- **التخزين** (مجلد `world/eliteteams/` + مجلد `config/EliteTeams/`):
+  - `teams.json` — الفرق فقط (منظمة pretty JSON): id/name/owner/createdAt/colorIndex/open/members/requests.
+  - `teams_messages.json` — رسائل كل فريق: {"teams": {teamId: {lastId, messages: [{id, sender, name, owner, time, text}]}}} بحد 50.
+  - `player_stats.json` — إحصائيات اللاعبين: {players: [{uuid, name, playtimeMillis, jumps}]}.
+  - `config/EliteTeams/service_config.json` — إعدادات السيرفر: {maxTeamMembers: 4}.
+- **آلية البيانات (Snapshot)**: أي فعل يرسل TeamActionPayload → الخادم يرد بـ TeamDataPayload كامل (openScreen 0=تحديث 1=رئيسية 2=إنشاء 3=دردشة 4=قائمة انضمام) + بث الرسائل عبر TeamChatPayload.
 - **قرارات تصميم حالية**:
-  - الخروج كمالك يحل الفريق (حالياً لا يوجد نقل ملكية).
-  - الرتب حالياً رتبتان فقط: Owner (ذهبي) وMember (رمادي) — حسب طلب صاحب المشروع.
-  - حد الأعضاء 50 لكل فريق (حماية أساسية).
-  - رسائل الدردشة حتى 256 حرفاً، ويعرض منها لف حتى سطرين داخل البطاقة.
-  - الأحرف غير المدعومة بخط Inter (مثل العربية) تُرسم بخط اللعبة الافتراضي كـ fallback تلقائي.
+  - الخروج كمالك مع وجود أعضاء: **نقل ملكية** للعضو الأكثر ساعات لعب (PlayerStatsManager.findMostActive). بدون أعضاء: **حذف الفريق بالكامل** حتى من الملفات (بما فيها رسائله).
+  - الخروج من GUI يمر بنافذة تحذير (ConfirmLeaveScreen)؛ أمر /leave مباشر.
+  - الرتب: رتبتان فقط Owner (ذهبي)/Member (رمادي)؛ المالك يظهر أولاً في قائمة الأعضاء.
+  - حدود الأعضاء من service_config.json (افتراضي 4) مفروضة في: الانضمام العام، الطلبات، قبول الطلبات، الدعوات، أمر join.
+  - رسائل الدردشة حتى 256 حرفاً، تُعرض كاملة بلف أسطر في بطاقة ديناميكية الحجم (حد أمان 14 سطراً).
+  - اللغة العربية: تُرسم في كل نصوص الواجهة (رسائل، أسماء...) بشكل صحيح متصل وRTL. ملاحظة: الأسطر المختلطة عربي/إنجليزي بأساس إنجليزي تُرسم LTR مع تشكيل صحيح للمقاطع العربية.
 
 ### ثانياً: دليل نظام GUI الحديث (ModernUI) — كيفية استخدامه في أي شاشة جديدة
 
 > **هذا القسم هو المرجع الكامل لاستخدام نظام الواجهة الحديث. أي AI في محادثة مستقبلية يجب أن يقرأ هذا القسم أولاً قبل كتابة أي GUI للمود، ويجب أن يستخدم هذا النظام حصراً ولا يرجع أبداً لأزرار/رسم فانيلا البكسلي.**
 
 **الفكرة المُستخلصة من ModernUI** (https://github.com/BloCamLimb/ModernUI-MC، ترخيص LGPL-3.0 — شيدراتنا منقولة منه مع تكييف الإشارة في التعليقات):
-1. **رسم الأشكال عبر SDF (Signed Distance Field) داخل شيدرات GLSL**: كل fragment يحسب مسافته من حدود الشكل ثم تُنعَّم الحافة تحليلياً عبر مشتقات الشاشة `dFdx/dFdy` (دالة aastep). النتيجة: تقوس ناعم 100% بكسل-واحد عند أي GUI Scale وأي دقة شاشة — بلا أي بكسلة، تماماً كواجهات المواقع.
-2. **خط TTF حقيقي (Inter)** يُرندر عبر Java2D بحجم جهاز دقيق (حجم GUI × GUI Scale) ويُرسم 1:1 مع بكسلات الجهاز عبر atlas بترشيح GL_LINEAR — نص ناعم كلياً بلا بكسلة، ولا يغير خط اللعبة الأصلي.
+1. **رسم الأشكال عبر SDF داخل شيدرات GLSL**: كل fragment يحسب مسافته من حدود الشكل ثم تُنعَّم الحافة تحليلياً عبر مشتقات الشاشة `dFdx/dFdy` (دالة aastep). النتيجة: تقوس ناعم 100% عند أي GUI Scale وأي دقة — بلا أي بكسلة.
+2. **خط TTF حقيقي** يُرندر عبر Java2D بحجم جهاز دقيق (حجم GUI × GUI Scale) ويُرسم 1:1 مع بكسلات الجهاز عبر atlas بترشيح GL_LINEAR — نص ناعم كلياً، ولا يغير خط اللعبة الأصلي.
 
-**ملفات النظام (لا تعدلها إلا لفهم أو توسعة مقصودة)**:
-- `assets/eliteteams/shaders/core/modern_round_fill.{json,vsh,fsh}` — ملء مستطيل بتقوس: uniform `InnerRect` (vec4: المستطيل الداخلي = الشكل مقلصاً بنصف قطر الزاوية) + `Radius` (نصف قطر التقوس).
-- `assets/eliteteams/shaders/core/modern_round_stroke.*` — حدود بتقوس: نفسه + `StrokeRadius` (نصف سماكة الحد).
-- `assets/eliteteams/shaders/core/modern_line_fill.*` — كبسولة بين نقطتين (للأيقونات الخطية): uniform `LinePoints` (vec4: x1,y1,x2,y2) + `Radius` (نصف السماكة).
-- `assets/eliteteams/shaders/core/modern_round_tex.*` — نسيج مقصوص بتقوس (للوجوه الدائرية): `InnerRect` + `Radius` + `UVMin`/`UVMax` (vec4) والـ UV يُشتق من موضع الـ fragment داخل الشكل.
-- الـ vertex format لكل الشيدرات: **POSITION_TEX_COLOR** حيث TEX0 يمرر **الإحداثيات المحلية غير المحوّلة** (يُستخدم في معادلة SDF) بينما Position يمرر بالإحداثيات المحوّلة بالمصفوفة (ModelViewMat/ProjMat من النظام يطبقان الإسقاط). الـ vsh بسيط ويمرر f_Position = UV0 وf_Color = Color.
+**ملفات الشيدرات** (assets/eliteteams/shaders/core/): modern_round_fill (ملء بتقوس)، modern_round_stroke (حدود)، modern_line_fill (كبسولة للأيقونات)، modern_round_tex (نسيج مقصوص بتقوس — للوجوه). كلها vertex format POSITION_TEX_COLOR حيث UV0 = الإحداثيات المحلية (لمعادلة SDF) وPosition = المحوّل بالمصفوفة.
 
-**واجهة الرسم في الجافا** (`client/modern/ModernGraphics.java`) — كلها تأخذ GuiGraphics وإحداثيات GUI عادية:
-```java
-ModernGraphics.fillRoundRect(graphics, x, y, w, h, radius, argbColor);        // ملء بتقوس ناعم
-ModernGraphics.strokeRoundRect(graphics, x, y, w, h, radius, thickness, c);  // حدود بتقوس ناعم
-ModernGraphics.fillLine(graphics, x1, y1, x2, y2, thickness, color);          // كبسولة (خط بأطراف دائرية)
-ModernGraphics.fillCircle(graphics, cx, cy, radius, color);                    // دائرة
-ModernGraphics.drawTexRoundRect(graphics, texLoc, x, y, w, h, radius, u0, v0, u1, v1, color, linearFilter); // نسيج مقصوص (مثال: وجه اللاعب)
-```
-- الشيدرات تُحمَّل lazily عند أول رسم عبر `ensureShaders()` باستخدام `new ShaderInstance(minecraft.getResourceManager(), "eliteteams:modern_round_fill", DefaultVertexFormat.POSITION_TEX_COLOR)`.
-- تُضبط الـ uniforms عبر `shader.safeGetUniform("InnerRect").set(...)` بعد `shader.apply()` مباشرة قبل `BufferUploader.drawWithShader(...)` (نفس نمط vanilla في renderChunkLayer).
-- الرسم: `Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR)` + رؤوس عبر `addVertex(matrix, x, y, 0).setUv(localX, localY).setColor(argb)`.
+**واجهة الرسم** (`ModernGraphics`): fillRoundRect / strokeRoundRect / fillLine / fillCircle / drawTexRoundRect — كلها GuiGraphics + إحداثيات GUI. الشيدرات تُحمَّل lazily عبر ensureShaders().
 
-**الخط الحديث** (`client/modern/ModernFont.java`) — singleton عبر `ModernFont.get()` (thread الرسم فقط):
+**مهم لرسم أشكال مائلة (مثل اللمعان القطري)**: داخل graphics.pose() يمكنك pushPose → translate → rotate (Quaternionf) ثم استدعاء fillRoundRect — الشكل يُرسم مائلاً لأن SDF يُحسب في الفضاء المحلي قبل المصفوفة، مع enableScissor لقص الشاشة خارج حدود البطاقة (انظر TeamCardButton.drawShine).
+
+**نظام الخط المزدوج** (`ModernFont` — singleton عبر `ModernFont.get()`، أحجام **float**):
 ```java
 ModernFont font = ModernFont.get();
-float w = font.width("text", size);                  // قياس
-float endX = font.draw(g, "text", x, baselineY, size, argb);  // رسم عند baseline (يرجع نهاية X)
-font.drawTop(g, "text", x, topY, size, color);        // رسم من أعلى السطر
-font.drawCentered(g, "text", centerX, baselineY, size, color);
-float asc = font.ascent(size);  float desc = font.descent(size);   // قياسات
-List<String> lines = font.splitLines(text, maxWidth, size);        // لف أسطر كلمات
-font.supports(codepoint);  // هل الحرف مدعوم في Inter؟ (وإلا fallback لخط اللعبة تلقائياً داخل draw)
+float w = font.width("text", size);                  // قياس (يشمل مقاطع العربية المشكلة)
+float endX = font.draw(g, "text", x, baselineY, size, argb);  // رسم عند baseline
+font.drawTop / drawCentered / ascent / descent / lineHeight / splitLines(text, maxWidth, size)
+ModernFont.isArabicCodePoint(cp)  // هل الحرف عربي؟
+ModernFont.startsRtl(text)        // هل السطر يبدأ عربياً (أساس RTL)؟
 ```
-- الأحجام القياسية: FONT_SMALL=9، FONT_TEXT=10، FONT_SUB=12، FONT_TITLE=15، FONT_BIG=18 (من ModernTheme).
-- آلية النعومة: كل glyph يُرندر بحجم `size × guiScale` بكسل جهاز ويُرسم بمقاس 1:1 (subpixel accumulation للـ advance) — لهذا الخط يبقى ناعماً في أي GUI Scale، وإذا غيّر اللاعب الـ GUI Scale يُعاد توليد الـ atlas تلقائياً (syncScale).
-- الملف: `assets/eliteteams/font/inter-medium.otf` (خط Inter من ModernUI Fonts، ترخيص SIL OFL مرفق).
+- **كيف تعمل العربية**: RunSplitter يقسم النص إلى مقاطع عربية/لاتينية متجاورة. كل مقطع عربي يُشكَّل كاملاً عبر `java.awt.Font.layoutGlyphVector(FRC, chars, 0, len, Font.LAYOUT_RIGHT_TO_LEFT)` (نفس آلية ModernUI بالضبط — تشكيل الحروف بأشكالها الابتدائية/الوسطى/النهائية/المنعزلة + إعادة ترتيب بصري RTL) ثم يُخبز كصورة واحدة في الأطلس مع cache LRU بحد 700 مدخل (shapedCache). السطر الذي يبدأ بحرف عربي قوي يُرسم **من اليمين لليسار** (المقاطع تُوزّع من اليمين)، والسطر اللاتيني الأساس يرسم العربية inline بموضعها المنطقي. سماكة/صعود الأسطر من خط Inter للاتيني.
+- الملفان: `assets/eliteteams/font/inter-medium.otf` + `assets/eliteteams/font/arabic-regular.ttf` (Noto Sans Arabic) + رخصتا OFL. لتحديث/تغيير خط عربي آخر: ضع الملف واستبدل المسار في loadFont("font/arabic-regular.ttf").
+- إذا فشل تحميل أي خط: fallback تلقائي لخط اللعبة بلا كراش.
 
-**الأيقونات الخطية** (`client/modern/Icons.java`) — مرسومة كلها بالكبسولة (نفس أسلوب ModernUI):
-```java
-Icons.draw(graphics, Icons.Type.PLUS, cx, cy, size, color, thickness); // size = عرض/ارتفاع صندوق الأيقونة
-```
-الأنواع المتاحة: PLUS, ARROW_RIGHT, ARROW_LEFT, ENTER, SEND, CHECK, CROSS, PERSON, PERSON_PLUS, LOCK, GLOBE, EXIT, CHAT, CROWN. لإضافة أيقونة جديدة: أضف enum + حالة switch ترسم كبسولات (fillLine) — لا صور ولا أطلس.
+**الحجوم الديناميكية (إلزامي)**:
+- `EliteScreen(title, designWidth, designHeight)` — تمرر الحجم **التصميمي** فقط.
+- في init() يُحسب uiScale = clamp(min(w*0.96/designW, h*0.94/designH), 0.40, 1.35) ويُضبط ModernTheme.setScale(uiScale).
+- داخل الشاشة: `ui(offset)` لتحويل أي بعد تصميمي، `ModernTheme.fs(FONT_X)` لأي حجم خط، وضرب أحجام الأيقونات/sigma بـ uiScale.
+- الويجتس (ModernButton إلخ) تستخدم fs() داخلياً فلا تحتاج تعديلاً عند تغيير الشاشة.
 
-**الثيم والألوان** (`client/modern/ModernTheme.java`): كل ألوان النظام ثابتة هناك (PANEL_BG, CARD_BG, BUTTON_BG/HOVER/PRESSED, ACCENT ذهبي, ACCENT_BLUE, GREEN/RED, TEXT/TEXT_DIM/TEXT_HINT, RANK_OWNER ذهبي 0xFFF0B429, RANK_MEMBER رمادي 0xFF9AA0A6, أنصاف أقطار الزوايا RADIUS_PANEL=14/CARD=10/BUTTON=9/FIELD=8/SMALL=6). استخدم هذه الثوابت دائماً بدل أرقام سحرية.
+**الأيقونات** (`Icons.draw(g, Type, cx, cy, size, color, thickness)`): PLUS, ARROW_RIGHT, ARROW_LEFT, ENTER, SEND, CHECK, CROSS, PERSON, PERSON_PLUS, LOCK, GLOBE, EXIT, CHAT, CROWN, GEAR (ترس). لإضافة أيقونة: enum + حالة switch ترسم كبسولات — لا صور.
 
-**الويجتس الحديثة الجاهزة** (`client/widget/`):
-- `ModernButton` — زر دائري hover متحرك سلس + أيقونة اختيارية: `new ModernButton(x, y, w, h, Component.literal("Text"), btn -> action()).accent()/.blue()/.icon(Icons.Type.X).fontSize(n)`. البانية `.accent()` تعطيه الذهبي الممتلئ، `.colors(bg, hover, pressed)` مخصص.
-- `ModernToggleButton` — مفتاح Pill Switch (مثل مواقع حديثة) مع label.
-- `ModernEditBox` — حقل إدخال حديث: `.hint(...).maxLength(n).onChange(runnable).setValue(s).value()`؛ يدعم كتابة/أسهم/Backspace/Delete/نسخ/لصق/نقر لتحريك المؤشر.
-- `ColorSwatch` — خانة لون للشبكة (تُستخدم في شاشة الإنشاء).
-- `TeamCardButton` — بطاقة إجراء كبيرة (أيقونة بدائرة + عنوان + وصف) للقائمة الرئيسية.
-- `TeamListEntry` — صف فريق في قائمة JoinTeam (يدعم الرسم اليدوي مع التمرير: `.draw(g, mx, my, dt)` و `.hovered()` و `.press()` و `.position(x, y)`).
+**الثيم** (`ModernTheme`): PANEL_BG/CARD_BG(+HOVER)/INPUT_BG/BUTTON_BG(+HOVER/PRESSED)/ACCENT(ذهبي)/ACCENT_BLUE/ACCENT_ORANGE(0xFFF97316)/ACCENT_SKY(0xFF38BDF8)/GREEN/RED/TEXT/TEXT_DIM/TEXT_HINT/RANK_OWNER(ذهبي)/RANK_MEMBER(رمادي)/ONLINE/OFFLINE/FACE_FRAME/STROKE/SCROLL_TRACK/SCROLL_THUMB + أنصاف الأقطار (RADIUS_PANEL=14/CARD=10/BUTTON=9/FIELD=8/SMALL=6) + أحجام الخطوط التصميمية (FONT_SMALL=9/TEXT=10/SUB=12/TITLE=15/BIG=18) + scale()/fs().
 
-**كيف تبني شاشة جديدة بالنظام (الوصفة القياسية)**:
-1. اعمل كلاساً يرث `EliteScreen` وحدد الأبعاد في constructor: `super(Component.literal("Title"), WIDTH, HEIGHT)`.
-2. `layout()`: أنشئ الويجتس عبر addRenderableWidget (تُستدعى تلقائياً في init وعند rebuild).
-3. `renderContent(GuiGraphics g, int mx, int my, float dt)`: ارسم النصوص/الرسومات الثابتة عبر ModernFont/ModernGraphics وdrawTitle/drawFooter — ترسم قبل الويجتس.
-4. أرسل أفعالاً للخادم عبر `PacketDistributor.sendToServer(TeamActionPayload...)` والخادم يرد بـ snapshot يفتح/يحدث الشاشات (openScreen 1-4). أضف شاشة جديدة؟ أضف ثابت OPEN_X جديد في TeamDataPayload + حالة في ClientPayloadHandlers.handleTeamData.
-5. بيانات حية: اقرأها من `ClientTeamState` كل إطار (تُحدَّث تلقائياً)؛ لو وصل snapshot والشاشة نفسها مفتوحة تُستدعى `onDataUpdated()` → override فيها `rebuild()` عند الحاجة.
-6. القوائم الطويلة: ارسمها يدوياً في renderContent داخل `graphics.enableScissor(x1, y1, x2, y2)/disableScissor()` مع scrollOffset + `mouseScrolled` (انظر JoinTeamScreen كنموذج) — لا تضع widgets كثيرة خارج إطار اللوحة أبداً.
-7. **ممنوع نهائياً**: استخدام Button/EditBox/رسم vanilla في شاشات المود (بكسلي)، أو `graphics.drawCenteredString(this.font, ...)` — دائماً ModernFont.
+**الويجتس الجاهزة** (`client/widget/`):
+- `ModernButton` — زر دائري hover سلس: `.accent()/.blue()/.colors(bg,hover,pressed).icon(Type).fontSize(n).iconThickness(f).cornerRadius(f).textColor(c)` (أحجام الخط تُحجّم داخلياً بـ fs).
+- `ModernToggleButton` — مفتاح Pill مع label.
+- `ModernEditBox` — حقل إدخال بعرض نص مقصوص (scissor) + تمرير يتبع المؤشر + نسخ/لصق: `.hint().maxLength(n).onChange(runnable).setValue(s).value()` — يدعم كتابة العربية.
+- `ColorSwatch` — خانة لون.
+- `TeamCardButton` — بطاقة أفقية كبيرة (أيقونة بدائرة + عنوان + وصف) بأنميشنات hover كاملة (تكبير سلس + إطار accent + fill 20% + لمعان قطري متكرر) — استخدمها لأي بطاقة إجراء مستقبلية.
+- `TeamListEntry` — صف فريق مع n/max + شارة Full + `.draw()/.hovered()/.press()/.position()`.
 
-**نقاط تقنية مهمة اكتشفناها بالتجربة (مهم جداً عند التوسع)**:
-- 1.21.1: DynamicTexture في `net.minecraft.client.renderer.texture` (ليس client.texture)، وترتيب `setPixelRGBA` هو نفس ترتيب ARGB في BufferedImage.getRGB مباشرة.
-- Netty ByteBuf الخام لا يملك readUtf/readVarInt — استخدم دوال الترميز اليدوية الموجودة في TeamActionPayload.
-- `graphics.enableScissor` يقص بحدود مستطيلة فقط — القص الدائري يتم عبر شيدر modern_round_tex.
-- وجوه السكن: من `PlayerInfo.getSkin().texture()` ثم الرسم من منطقة الوجه (8,8)-(16,16) + طبقة القبعة (40,8)-(48,8) مع ترشيح NEAREST (سكنات اللعبة بكسلية بطبيعتها وهذا مقبول ومقصود للوجوه).
-- uniforms الشيدر تُرفع عبر safeGetUniform().set() قبل drawWithShader — النمط الفانيلا المضمون.
+**رسم الوجه**: `FaceRenderer.drawFace(g, uuid, name, x, y, size, fallbackColor)` مربع مؤطر بتقوس + `FaceRenderer.drawPresenceDot(g, right, bottom, online)` نقطة خضراء/رمادية. **لا ترسم الوجوه يدوياً بشيدر round_tex بنصف قطر = نصف الحجم أبداً** (قسمة UV على صفر → NaN → وجه مشوه، هذه كانت مشكلة "المجهر" — الحل نصف قطر أقل من النصف دائماً).
+
+**كيف تبني شاشة جديدة (الوصفة القياسية)**:
+1. كلاس يرث `EliteScreen` مع الحجم التصميمي: `super(Component.literal("Title"), DESIGN_W, DESIGN_H)`.
+2. `layout()`: أنشئ الويجتس عبر addRenderableWidget (كل المواضع عبر panelX/panelY + ui(offset)).
+3. `renderContent(g, mx, my, dt)`: النصوص/الرسومات الثابتة عبر ModernFont/ModernGraphics/Icons.
+4. أفعال الشبكة عبر `PacketDistributor.sendToServer(TeamActionPayload...)` والرد بـ snapshot (أضف OPEN_X جديد في TeamDataPayload + ClientPayloadHandlers لو شاشة جديدة تفتح من السيرفر — الشاشات المحلية مثل Profile/Settings/ConfirmLeave تفتح محلياً بـ minecraft.setScreen بدون payload).
+5. بيانات حية من `ClientTeamState` كل إطار + onDataUpdated() عند وصول snapshot.
+6. القوائم الطويلة: رسم يدوي داخل enableScissor/disableScissor مع scrollOffset + mouseScrolled (انظر JoinTeamScreen وTeamChatScreen).
+7. **ممنوع**: Button/EditBox/رسم فانيلا في شاشات المود أو graphics.drawCenteredString(this.font,...) — دائماً ModernFont.
+
+**نقاط تقنية مهمة**:
+- 1.21.1: DynamicTexture في `net.minecraft.client.renderer.texture`.
+- Netty ByteBuf الخام لا يملك readUtf/readVarInt — دوال يدوية في TeamActionPayload.
+- enableScissor يقص مستطيلاً فقط — الدائري/المائل عبر الشيدر/pose.
+- وجوه السكن: من PlayerInfo.getSkin().texture() — منطقة الوجه (8,8)-(16,16) + القبعة (40,8)-(48,16) بترشيح NEAREST.
+- أحداث NeoForge المؤكدة في 1.21.1: `PlayerEvent.PlayerLoggedInEvent/PlayerLoggedOutEvent`, `LivingEvent.LivingJumpEvent` (رُصد بالفحص على neoforge universal jar)، `net.neoforged.neoforge.event.tick.ServerTickEvent$Post` (حفظ دوري خفيف كل 6000 تيك)، `ServerStartedEvent/ServerStoppingEvent`.
+- `FMLPaths.CONFIGDIR.get()` = مجلد config (config/EliteTeams/service_config.json).
 
 ---
 
 ## ⑤ المشاكل وحلولها
-
-مشاكل واجهت أثناء التطوير وحلولها:
 
 1. **مسار خاطئ لكلاس Tooltip**: الصحيح `net.minecraft.client.gui.components.Tooltip`.
 2. **`player.server` غير موجود**: الصحيح `player.getServer().getPlayerList()`.
 3. **فشل فك ترجمة Minecraft محلياً بسبب قلة الذاكرة**: كل البناء سحابياً على GitHub Actions (16GB هناك).
 4. **خطأ مسار MenuProvider**: الصحيح `net.minecraft.world.MenuProvider`.
 5. **خطأ Generics في ItemLore**: بناء القائمة بحلقة for مع `List<Component>` صراحة.
-6. **درس مهم**: التحقق النهائي للملفات برمجياً وليس نصياً (الترويسات قد تظهر مشوهة في الطرفية).
-7. **القائمة القديمة (AbstractContainerMenu) لم تكن تفتح**: استبدلت بشاشة Screen خالصة تُفتح عبر payload شبكي — لا حاجة لـ MenuType إطلاقاً.
-8. **حساسية الأحرف في Brigadier**: literal("EliteTeams") يعمل فقط عند الكتابة بالضبط — وهذا المطلوب.
-9. **@a/@s/@p/@e في اقتراحات invite**: الحل StringArgumentType.word() + suggest مخصص بأسماء المتصلين.
-10. **إرسال payload من السيرفر**: عبر `PacketDistributor.sendToPlayer` وليس player.connection.send.
-11. **استيراد منسي عند إعادة كتابة ملف كامل**: قارن الاستيرادات القديمة بالجديدة قبل الرفع.
-12. **(المهمة الثالثة) `net.minecraft.client.texture.DynamicTexture` غير موجود في 1.21.1**: المسار الصحيح `net.minecraft.client.renderer.texture.DynamicTexture` (تغير بعد 1.21.2 إلى client.texture — انتبه عند دعم إصدارات أحدث).
-13. **(المهمة الثالثة) تعارض اسم Font**: `java.awt.Font` و`net.minecraft.client.gui.Font` لا يمكن استيرادهما معاً — الحل: استيراد AWT Font (الأكثر استخداماً في ModernFont) وMC Font بالاسم الكامل في موضعه النادر، والعكس في باقي الملفات.
-14. **(المهمة الثالثة) `UUID` غير مستورد في TeamActionPayload**: أخطاء "cannot find symbol" المتسلسلة في كل الملفات التابعة كانت سببها هذا الاستيراد المنسي في ملف واحد فقط — الدرس: خطأ cannot find symbol في ملفات كثيرة غالباً سببه ملف واحد فاشل في التبعية.
-15. **(المهمة الثالثة) ByteBuf الخام لا يملك readVarInt/writeVarInt/readUtf/writeUtf**: هذه دوال FriendlyByteBuf من Minecraft وليست Netty — الحل: دوال ترميز VarInt وUTF-8 يدوية مضمّنة في TeamActionPayload (متوافقة مع ترميز Minecraft تماماً).
-16. **(المهمة الثالثة) `NativeImage.setPixelABGR` غير موجودة في 1.21.1**: الصحيح `setPixelRGBA` وقيمتها بنفس ترتيب ARGB في BufferedImage.getRGB مباشرة (بلا تحويل قنوات).
-17. **(المهمة الثالثة) lambda تشير لمتغير قبل اكتمال تهيئته**: `new ModernEditBox(...).onChange(() -> v = nameEdit.value())` ممنوع — افصل: عرّف المتغير أولاً ثم استدعِ onChange بعده.
-18. **(المهمة الثالثة) استدعاء private من كلاس آخر يظهر كـ "cannot be applied to given types"**: رسالة مضللة — السبب الحقيقي private access؛ اجعل الدالة public إذا استُدعيت من command/كلاس آخر.
-19. **(المهمة الثالثة) تسريب BufferBuilder عند دمج نص حديث مع fallback فانيلا**: عند رسم نص يحوي أحرفاً غير مدعومة يجب فتح/إغلاق الـ buffer lazily (افتحه فقط عند أول glyph حقيقي وأغلقه قبل fallback) وإلا بقيت حالة begin نشطة وأفسدت الرسم التالي.
-20. *(تُضاف أي مشاكل جديدة هنا في المهام القادمة)*
+6. **درس مهم**: التحقق النهائي للملفات برمجياً وليس نصياً.
+7. **القائمة القديمة (AbstractContainerMenu) لم تكن تفتح**: استبدلت بشاشة Screen خالصة عبر payload — لا حاجة لـ MenuType.
+8. **حساسية الأحرف في Brigadier**: literal("EliteTeams") يعمل فقط عند الكتابة بالضبط.
+9. **@a/@s/@p/@e في اقتراحات invite**: StringArgumentType.word() + suggest بأسماء المتصلين.
+10. **إرسال payload من السيرفر**: عبر PacketDistributor.sendToPlayer.
+11. **استيراد منسي عند إعادة كتابة ملف كامل**: قارن الاستيرادات القديمة بالجديدة.
+12. **(v1.2.0) `net.minecraft.client.texture.DynamicTexture` غير موجود في 1.21.1**: المسار الصحيح `net.minecraft.client.renderer.texture.DynamicTexture` (تغير بعد 1.21.2).
+13. **(v1.2.0) تعارض اسم Font**: java.awt.Font وnet.minecraft.client.gui.Font — استيراد AWT Font والكامل في موضعه النادر.
+14. **(v1.2.0) UUID غير مستورد في ملف واحد يسبب أخطاء متسلسلة**: خطأ cannot find symbol في ملفات كثيرة غالباً سببه ملف تبعية واحد.
+15. **(v1.2.0) ByteBuf الخام لا يملك readVarInt/readUtf**: دوال ترميز يدوية في TeamActionPayload.
+16. **(v1.2.0) NativeImage.setPixelABGR غير موجودة**: الصحيح setPixelRGBA بنفس ترتيب ARGB.
+17. **(v1.2.0) lambda تشير لمتغير قبل اكتمال تهيئته**: افصل التعريف عن onChange.
+18. **(v1.2.0) استدعاء private من كلاس آخر**: رسالة مضللة "cannot be applied" — السبب private access.
+19. **(v1.2.0) تسريب BufferBuilder عند دمج نص حديث مع fallback فانيلا**: افتح/أغلق الـ buffer lazily حول fallback.
+20. **(v1.3.0) وجه السكن "تحت مجهر"**: السبب رسم النسيج بنصف قطر = نصف الحجم يجعل InnerRect منحلاً (نقطة واحدة) → قسمة UV صفر/صفر = NaN → أخذ عينات غير معرفة. الحل: مربع بنصف قطر تقوس أصغر من النصف (FaceRenderer) + إطار.
+21. **(v1.3.0) خروج النص الطويل من مربع الكتابة**: الحل enableScissor داخل الحقل + تمرير أفقي يحافظ على رؤية المؤشر (ModernEditBox).
+22. **(v1.3.0) NPE محتمل لو فشل تحميل الخط العربي**: كل مسارات التشكيل العربي محمية بـ `arabicFont == null` → fallback لخط اللعبة بدل الكراش.
+23. **(v1.3.0) ترتيب RunSplitter**: يجب قراءة علم arabic() قبل next() لأن next() يجهز علم المقطع التالي — خطأ ترتيب كلاسيكي عند بناء المقاطع يدوياً (splitSegments تحفظ العلم قبل الاستدعاء).
+24. **(v1.3.0) anon LinkedHashMap LRU**: استخدم override removeEldestEntry(Map.Entry<K,V>) مباشرة — لا حاجة لأنواع وسيطة.
+25. *(تُضاف أي مشاكل جديدة هنا في المهام القادمة)*
 
 ---
 
 ## ⑥ التحديثات
 
+### v1.3.0 — المهمة الرابعة (الأحجام الديناميكية + الدردشة المطورة + العربية + الإحصائيات)
+- **أحجام ديناميكية لكل القوائم**: القائمة تتكيف مع حجم النافذة ومقياس GUI (كبير = أكبر قليلاً، صغير = أصغر بحيث لا تُقص أبداً) + النصوص والأيقونات تتكيف معها.
+- **القائمة الرئيسية عريضة (840×420)**: بطاقتا CreateTeam/JoinTeam **بصف واحد**.
+- **أنميشنات البطاقات**: تكبير سلس عند التأشير + إطار برتقالي (Create) / سمائي (Join) + تعبئة شفافة 20% تحت النص + **لمعان قطري (كالوتر) يجتاح البطاقة ويكرر**.
+- **دعم العربية كامل في الواجهة**: خط Noto Sans Arabic مضمّن + تشكيل الحروف المتصلة + اتجاه RTL للأسطر العربية (نفس نظام ModernUI: layoutGlyphVector + تقسيم مقاطع) — الرسائل العربية في الكروب تظهر صحيحة.
+- **قسم الأعضاء الجانبي**: وجه مربع مؤطر + نقطة متصل أخضر/غير متصل رمادي + الاسم والرتبة (المالك أولاً) + **ساعات اللعب الكلية** + **عدد القفزات الكلي** + تمرير + شريط تنقل (Profile بوجه اللاعب / Settings ترس للمالك فقط).
+- **شاشة إعدادات المالك**: تغيير اسم الفريق واللون والنوع عام/خاص (تحقق من الصلاحية في السيرفر).
+- **شاشة بروفايل أولية** (تخصيص مستقبلي).
+- **تحذير الخروج GUI**: مالك مع أعضاء → إعلام بنقل الملكية لاسم الأكثر ساعات؛ مالك وحيد → تحذير حذف الفريق نهائياً.
+- **قواعد الخروج الجديدة**: نقل الملكية تلقائياً للعضب الأكثر ساعات لعب عند خروج المالك؛ حذف الفريق بالكامل (حتى رسائله) لو خرج آخر عضو.
+- **إحصائيات اللاعبين**: نظام خفيف (ساعات اللعب من وقت الدخول + عدّاد قفزات) بحفظ دوري كل 5 دقائق + عند الخروج/الإيقاف في player_stats.json.
+- **تخزين منظم**: teams.json نظيف pretty + ملف رسائل منفصل teams_messages.json بمعرفات رقمية وحد 50 رسالة لكل فريق (تحذف الأقدم) + ترحيل تلقائي للرسائل القديمة.
+- **config/EliteTeams/service_config.json**: حد أعضاء الفريق maxTeamMembers (افتراضي 4) مفروض في كل مسارات الانضمام/الدعوة/القبول + عرض n/max وشارة Full للفرق الممتلئة.
+- **إصلاحات الدردشة**: خلفية الرسالة تتطابق مع طولها (سطر واحد = بطاقة صغيرة، متعدد الأسطر = بطاقة أعرض/أطول مع لف كامل)، إصلاح وجه السكن (مربع + إطار + تقريب صحيح بدل المجهر)، إصلاح خروج النص الطويل من مربع الكتابة (قص + تمرير).
+- **المشاكل وحلولها**: القسم ⑤ البنود 20-24.
+
 ### v1.2.0 — المهمة الثالثة (نظام الواجهة الحديث + نظام الفرق الكامل)
-- **تكبير القائمة الرئيسية**: الطول ضُوعف (210→420) والعرض وسّع قليلاً (240→280).
-- **نظام أزرار القائمة الرئيسية الجديد**: لاعب بلا فريق يرى بطاقتين كبيرتين بالمنتصف: CreateTeam (ذهبية بأيقونة +) وJoinTeam (زرقاء بأيقونة دخول) مع أيقونات وأوصاف — مصممة كلها بالثيم الجديد.
-- **شاشة إنشاء فريق**: اسم الفريق + اختيار من **20 لوناً** + خيار **Public** (مفتاح Pill Switch، معطل افتراضياً = خاص) + زر إنشاء. العام يدخل بأي لاعب مباشرة عبر JoinTeam، والخاص يحتاج طلباً أو دعوة.
-- **شاشة الفريق الرئيسية = دردشة جماعية خاصة**: كل رسالة في بطاقة تحوي وجهاً دائرياً من سكن المرسل + اسم المرسل + رتبته بين قوسين (Owner ذهبي / Member رمادي) + نص الرسالة، مع تمرير سلس ومتابعة تلقائية للأسفل وإرسال بزرر أو Enter.
-- **شاشة JoinTeam**: كل الفرق المنشأة (اسم بلون الفريق + Public/Private + عدد الأعضاء) — العام انضمام فوري، الخاص يرسل طلب انضمام وينتظر موافقة المالك.
-- **طلبات الانضمام**: زر Requests يظهر للمالك في دردشة الفريق مع شارة حمراء بعدد الطلبات؛ شاشة قبول/رفض لكل طلب.
-- **نظام الواجهة الحديث (ModernUI)**: نقل نظام رسم Modern UI (SDF + AA تحليلي عبر dFdx/dFdy) — خلفيات بتقوس ناعم بلا بكسل إطلاقاً عند أي إعداد عرض + خط Inter حديث للقوائم فقط (لا يغير خط اللعبة) مع رندرة بحجم الجهاز لنعومة كاملة + أيقونات خطية ناعمة + أزرار/حقول/مفاتيح حديثة كلها مرسومة برمجياً. (الشيدرات منقولة من ModernUI بترخيص LGPL مع تكييف بنية MC، والخط Inter بترخيص OFL والترخيصان مرفقان).
-- **شبكة بيانات كاملة**: snapshots شاملة، بث رسائل فوري لكل الأعضاء، سجل دردشة محفوظ (100 رسالة)، طلبات محفوظة، وردود حالة داخل الواجهة (بلا الحاجة للشات).
-- **أوامر**: `/EliteTeams create` أصبح يقبل اختيارياً رقم اللون والنوع (public/private)، و`/EliteTeams info` تعرض النوع أيضاً.
-- **المشاكل وحلولها**: انظر القسم ⑤ البنود 12-19.
+- تكبير القائمة، بطاقتا الإجراءات، شاشة إنشاء فريق (20 لوناً + Public)، دردشة جماعية بوجوه، قائمة JoinTeam، طلبات انضمام للمالك، نظام ModernUI كاملاً (SDF + خط Inter)، snapshots شبكية.
 
 ### v1.1.0 — المهمة الثانية (ملاحظات صاحب المشروع)
-- اقتراحات invite بأسماء المتصلين فقط، إصلاح فتح القائمة + تصميم أسود بحدود، تغيير بادئة الأوامر إلى EliteTeams.
+- اقتراحات invite بأسماء المتصلين فقط، إصلاح فتح القائمة، تغيير بادئة الأوامر إلى EliteTeams.
 
 ### v1.0.0 — المهمة الأولى
 - الهيكل الكامل: أوامر أساسية، قائمة أولية، دعوات قابلة للنقر، زر Teams في الإنفنتوري، حفظ JSON، بناء سحابي.
@@ -225,11 +242,13 @@ Icons.draw(graphics, Icons.Type.PLUS, cx, cy, size, color, thickness); // size =
 
 > هذه ملاحظات صاحب المشروع نفسه — النظام الحالي **خطوة بدائية جداً وسنطوره مهمة بعد مهمة**. أي مهمة قادمة تبني على هذه القائمة:
 
-1. **النظام الحالي أساس قابل للتوسيع**: نظام الفرق (رتب/ألوان/نوع/دردشة/طلبات) مصمم ليُطوَّر تدريجياً — صاحب المشروع سيطلب التطوير مهمة بعد مهمة.
-2. **رتب مستقبلية**: حالياً رتبتان فقط (Owner/Member) حسب طلبه الصريح؛ رتب وصلاحيات أكثر لاحقاً بالطلب.
-3. **نظام الواجهة الحديث يجب أن يُستخدم في كل شاشة مستقبلية للمود** (القسم ④-ثانياً هو المرجع).
-4. **ثيم GUI حديث تم**: الانتقال من ستايل بكسل ماينكرافت إلى ستايل حديث تم إنجازه في v1.2.0 (كان مؤجلاً من المهمة الثانية).
-5. نقاط محتملة للطلبات القادمة (غير مؤكدة، تُضاف هنا عند الطلب): نقل ملكية الفريق بدل حله عند خروج المالك، ترقية رتب، إشعارات رسائل عند إغلاق الشاشة، إعدادات قابلة للتخصيص، حدود أعضاء قابلة للضبط.
+1. **النظام الحالي أساس قابل للتوسيع**: نظام الفرق (رتب/ألوان/نوع/دردشة/طلبات/إحصائيات) مصمم ليُطوَّر تدريجياً.
+2. **رتب مستقبلية**: حالياً رتبتان فقط (Owner/Member)؛ رتب وصلاحيات أكثر لاحقاً بالطلب (الترتيب في قائمة الأعضاء لاحقاً حسب قوة الرتبة).
+3. **نظام الواجهة الحديث يجب أن يُستخدم في كل شاشة مستقبلية** (القسم ④-ثانياً هو المرجع).
+4. **البروفايل**: شاشة Profile حالياً فارغة — في المستقبل سيخصصها كل عضو بنفسه.
+5. **إعدادات الفريق**: تم تنفيذ الأساس (اسم/لون/عام-خاص للمالك) — سنطورها أكثر.
+6. **دعم اللغة العربية للمود مستقبلاً**: نظام خط العربي جاهز الآن في الواجهة (الرسائل تعمل)؛ ترجمة محتوى المود كاملاً للعربية إن طُلبت لاحقاً.
+7. نقاط محتملة قادمة (تُضاف عند الطلب): ترقية رتب، إشعارات رسائل عند إغلاق الشاشة، إعدادات إضافية في service_config.json، طرد أعضاء، سجل نشاط الفريق.
 
 ---
 

@@ -29,6 +29,7 @@ public class ModernButton extends AbstractWidget {
     private float hoverAmount;
     private long pressTime;
     private float cornerRadius = ModernTheme.RADIUS_BUTTON;
+    private float iconThickness = 1.7F;
 
     public ModernButton(int x, int y, int width, int height, Component message, OnPress onPress) {
         super(x, y, width, height, message);
@@ -67,6 +68,11 @@ public class ModernButton extends AbstractWidget {
         return this;
     }
 
+    public ModernButton iconThickness(float thickness) {
+        this.iconThickness = thickness;
+        return this;
+    }
+
     public ModernButton cornerRadius(float radius) {
         this.cornerRadius = radius;
         return this;
@@ -92,21 +98,22 @@ public class ModernButton extends AbstractWidget {
 
         String text = this.getMessage().getString();
         ModernFont font = ModernFont.get();
-        float textWidth = text.isEmpty() ? 0.0F : font.width(text, this.fontSize);
-        float iconSize = this.fontSize + 2.0F;
-        float spacing = text.isEmpty() || this.icon == null ? 0.0F : 7.0F;
+        float scaledFontSize = ModernTheme.fs(this.fontSize);
+        float textWidth = text.isEmpty() ? 0.0F : font.width(text, scaledFontSize);
+        float iconSize = scaledFontSize + 2.0F;
+        float spacing = text.isEmpty() || this.icon == null ? 0.0F : 7.0F * ModernTheme.scale();
         float totalWidth = textWidth + (this.icon == null ? 0.0F : iconSize + spacing);
         float centerX = getX() + getWidth() * 0.5F;
         float cursorX = centerX - totalWidth * 0.5F;
-        float baseline = getY() + getHeight() * 0.5F + font.ascent(this.fontSize) * 0.5F;
+        float baseline = getY() + getHeight() * 0.5F + font.ascent(scaledFontSize) * 0.5F;
         int color = this.active ? this.textColor : (this.textColor & 0x60FFFFFF);
         if (this.icon != null) {
             Icons.draw(graphics, this.icon, cursorX + iconSize * 0.5F,
-                    getY() + getHeight() * 0.5F, iconSize, color, 1.7F);
+                    getY() + getHeight() * 0.5F, iconSize, color, this.iconThickness * ModernTheme.scale());
             cursorX += iconSize + spacing;
         }
         if (!text.isEmpty()) {
-            font.draw(graphics, text, cursorX, baseline, this.fontSize, color);
+            font.draw(graphics, text, cursorX, baseline, scaledFontSize, color);
         }
     }
 

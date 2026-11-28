@@ -24,7 +24,8 @@ public final class Icons {
         GLOBE,
         EXIT,
         CHAT,
-        CROWN
+        CROWN,
+        GEAR
     }
 
     public static void draw(GuiGraphics graphics, Type type, float cx, float cy,
@@ -127,6 +128,19 @@ public final class Icons {
                         cx + half * 0.2F, cy + half * 0.05F,
                         cx + half * 0.6F, cy - half * 0.35F,
                         cx + half * 0.6F, cy + half * 0.45F);
+            }
+            case GEAR -> {
+                ModernGraphics.strokeRoundRect(graphics, cx - half * 0.34F, cy - half * 0.34F,
+                        size * 0.34F, size * 0.34F, half * 0.34F, thickness, color);
+                float r1 = half * 0.55F;
+                float r2 = half * 0.8F;
+                for (int i = 0; i < 8; i++) {
+                    double angle = Math.PI * 2.0 * i / 8.0 + Math.PI / 8.0;
+                    ModernGraphics.fillLine(graphics,
+                            cx + (float) Math.cos(angle) * r1, cy + (float) Math.sin(angle) * r1,
+                            cx + (float) Math.cos(angle) * r2, cy + (float) Math.sin(angle) * r2,
+                            thickness, color);
+                }
             }
         }
     }

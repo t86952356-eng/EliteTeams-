@@ -1,25 +1,27 @@
 package com.elitaha.eliteteams.client.gui;
 
+import com.elitaha.eliteteams.client.modern.Icons;
+import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
 import com.elitaha.eliteteams.client.widget.ColorSwatch;
 import com.elitaha.eliteteams.client.widget.ModernButton;
 import com.elitaha.eliteteams.client.widget.ModernEditBox;
 import com.elitaha.eliteteams.client.widget.ModernToggleButton;
-import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.network.TeamActionPayload;
+import com.elitaha.eliteteams.team.TeamManager;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The CreateTeam screen (280 x 420): team name field, the 20 color grid,
- * the public/private switch and the create action. Everything is drawn by
- * the modern smooth renderer.
+ * The CreateTeam screen (640 x 420 design units): team name field, the
+ * 20 color grid, the public/private switch and the create action.
+ * Everything is drawn by the modern smooth renderer.
  */
 public class CreateTeamScreen extends EliteScreen {
-    private static final int WIDTH = 280;
+    private static final int WIDTH = 640;
     private static final int HEIGHT = 420;
-    private static final int COLUMNS = 5;
+    private static final int COLUMNS = 10;
 
     private String nameText = "";
     private int selectedColor = 3;
@@ -33,8 +35,11 @@ public class CreateTeamScreen extends EliteScreen {
     protected void layout() {
         int x = this.panelX;
         int y = this.panelY;
+        float fieldWidth = ui(240.0F);
 
-        ModernEditBox nameEdit = new ModernEditBox(x + 24, y + 76, WIDTH - 48, 30)
+        ModernEditBox nameEdit = new ModernEditBox(
+                Math.round(x + ui(24.0F)), Math.round(y + ui(76.0F)),
+                Math.round(fieldWidth), Math.round(ui(30.0F)))
                 .hint("Type a team name...")
                 .maxLength(24);
         nameEdit.setValue(this.nameText);
@@ -42,19 +47,22 @@ public class CreateTeamScreen extends EliteScreen {
         this.addRenderableWidget(nameEdit);
         this.setInitialFocus(nameEdit);
 
-        int swatchWidth = 36;
-        int swatchHeight = 22;
-        int gapX = 11;
-        int gapY = 8;
-        int gridWidth = COLUMNS * swatchWidth + (COLUMNS - 1) * gapX;
-        int startX = x + (WIDTH - gridWidth) / 2;
-        int startY = y + 134;
+        // Color grid (10 x 2) on the right of the name field
+        float swatchWidth = ui(30.0F);
+        float swatchHeight = ui(20.0F);
+        float gapX = ui(8.0F);
+        float gapY = ui(7.0F);
+        float gridWidth = COLUMNS * swatchWidth + (COLUMNS - 1) * gapX;
+        float gridHeight = 2.0F * swatchHeight + gapY;
+        float gridX = x + this.panelWidth - ui(24.0F) - gridWidth;
+        float gridY = y + ui(76.0F) + (ui(30.0F) - gridHeight) * 0.5F;
         for (int i = 0; i < ModernTheme.TEAM_COLORS.length; i++) {
             int column = i % COLUMNS;
             int row = i / COLUMNS;
-            int swatchX = startX + column * (swatchWidth + gapX);
-            int swatchY = startY + row * (swatchHeight + gapY);
-            ColorSwatch swatch = new ColorSwatch(swatchX, swatchY, swatchWidth, swatchHeight,
+            ColorSwatch swatch = new ColorSwatch(
+                    Math.round(gridX + column * (swatchWidth + gapX)),
+                    Math.round(gridY + row * (swatchHeight + gapY)),
+                    Math.round(swatchWidth), Math.round(swatchHeight),
                     i, ModernTheme.TEAM_COLORS[i], selected -> {
                 this.selectedColor = selected.colorIndex();
                 refreshSwatchSelection();
@@ -63,20 +71,27 @@ public class CreateTeamScreen extends EliteScreen {
             this.addRenderableWidget(swatch);
         }
 
-        ModernToggleButton publicToggle = new ModernToggleButton(x + 24, y + 250, WIDTH - 48, 22,
+        float toggleWidth = ui(160.0F);
+        ModernToggleButton publicToggle = new ModernToggleButton(
+                Math.round(x + ui(24.0F)), Math.round(y + ui(212.0F)),
+                Math.round(toggleWidth), Math.round(ui(24.0F)),
                 this.openTeam, (button, value) -> this.openTeam = value)
                 .label("Public Team");
         this.addRenderableWidget(publicToggle);
 
-        this.addRenderableWidget(new ModernButton(x + 24, y + 312, WIDTH - 48, 34,
+        this.addRenderableWidget(new ModernButton(
+                Math.round(x + ui(24.0F)), Math.round(y + ui(300.0F)),
+                Math.round(ui(220.0F)), Math.round(ui(34.0F)),
                 Component.literal("Create Team"), button -> attemptCreate())
                 .accent()
-                .icon(com.elitaha.eliteteams.client.modern.Icons.Type.PLUS)
+                .icon(Icons.Type.PLUS)
                 .fontSize(ModernTheme.FONT_SUB));
 
-        this.addRenderableWidget(new ModernButton(x + 24, y + 356, WIDTH - 48, 26,
+        this.addRenderableWidget(new ModernButton(
+                Math.round(x + ui(24.0F)), Math.round(y + ui(344.0F)),
+                Math.round(ui(220.0F)), Math.round(ui(26.0F)),
                 Component.literal("Back"), button -> goBack())
-                .icon(com.elitaha.eliteteams.client.modern.Icons.Type.ARROW_LEFT));
+                .icon(Icons.Type.ARROW_LEFT));
     }
 
     private void refreshSwatchSelection() {
@@ -93,7 +108,7 @@ public class CreateTeamScreen extends EliteScreen {
             showStatus("Type a team name first.", ModernTheme.RED);
             return;
         }
-        if (!com.elitaha.eliteteams.team.TeamManager.isValidName(name)) {
+        if (!TeamManager.isValidName(name)) {
             showStatus("Invalid name. Use 3-24 letters, numbers, spaces, - or _.", ModernTheme.RED);
             return;
         }
@@ -110,13 +125,19 @@ public class CreateTeamScreen extends EliteScreen {
     protected void renderContent(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         drawTitle(graphics, "Create Team", "Set up your new team");
         ModernFont font = ModernFont.get();
-        int x = this.panelX;
-        int y = this.panelY;
-        font.draw(graphics, "Team Name", x + 24, y + 68.0F, ModernTheme.FONT_SMALL, ModernTheme.TEXT_DIM);
-        font.draw(graphics, "Team Color", x + 24, y + 126.0F, ModernTheme.FONT_SMALL, ModernTheme.TEXT_DIM);
-        font.draw(graphics, this.openTeam ? "Anyone can join instantly." : "Joins need an invite or an approved request.",
-                x + 24, y + 284.0F, ModernTheme.FONT_SMALL,
+        float x = this.panelX;
+        float y = this.panelY;
+        font.draw(graphics, "Team Name", x + ui(24.0F), y + ui(68.0F),
+                ModernTheme.fs(ModernTheme.FONT_SMALL), ModernTheme.TEXT_DIM);
+        font.draw(graphics, "Team Color", x + this.panelWidth - ui(24.0F) - ui(160.0F), y + ui(68.0F),
+                ModernTheme.fs(ModernTheme.FONT_SMALL), ModernTheme.TEXT_DIM);
+        font.draw(graphics, this.openTeam ? "Anyone can join instantly."
+                        : "Joins need an invite or an approved request.",
+                x + ui(24.0F), y + ui(252.0F), ModernTheme.fs(ModernTheme.FONT_SMALL),
                 this.openTeam ? ModernTheme.GREEN : ModernTheme.TEXT_HINT);
+        font.draw(graphics, "Max members per team: " + ClientTeamState.maxMembers + ".",
+                x + ui(24.0F), y + ui(276.0F), ModernTheme.fs(ModernTheme.FONT_SMALL),
+                ModernTheme.TEXT_HINT);
     }
 
     @Override

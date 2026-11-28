@@ -1,6 +1,7 @@
 package com.elitaha.eliteteams.client.gui;
 
 import com.elitaha.eliteteams.network.TeamDataPayload;
+import com.elitaha.eliteteams.team.TeamMessages;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +13,8 @@ import java.util.UUID;
  * open EliteTeams screens instantly.
  */
 public final class ClientTeamState {
-    public record Member(String name, UUID id, boolean owner, boolean online) {
+    public record Member(String name, UUID id, boolean owner, boolean online,
+                         long playtimeMillis, long jumps) {
     }
 
     public record Message(String name, UUID id, boolean owner, String text) {
@@ -30,6 +32,7 @@ public final class ClientTeamState {
     public static boolean teamOpen;
     public static boolean isOwner;
     public static String status = "";
+    public static int maxMembers = 4;
 
     public static final List<Member> MEMBERS = new ArrayList<>();
     public static final List<Message> MESSAGES = new ArrayList<>();
@@ -42,6 +45,7 @@ public final class ClientTeamState {
     public static void apply(TeamDataPayload payload) {
         hasTeam = payload.hasTeam();
         status = payload.status();
+        maxMembers = payload.maxMembers();
         MEMBERS.clear();
         MESSAGES.clear();
         REQUESTS.clear();
@@ -52,7 +56,8 @@ public final class ClientTeamState {
             teamOpen = payload.teamOpen();
             isOwner = payload.isOwner();
             for (TeamDataPayload.MemberEntry entry : payload.members()) {
-                MEMBERS.add(new Member(entry.name(), entry.id(), entry.owner(), entry.online()));
+                MEMBERS.add(new Member(entry.name(), entry.id(), entry.owner(), entry.online(),
+                        entry.playtimeMillis(), entry.jumps()));
             }
             for (TeamDataPayload.ChatEntry entry : payload.messages()) {
                 MESSAGES.add(new Message(entry.name(), entry.id(), entry.owner(), entry.text()));
@@ -73,7 +78,7 @@ public final class ClientTeamState {
 
     public static void addMessage(String name, UUID id, boolean owner, String text) {
         MESSAGES.add(new Message(name, id, owner, text));
-        if (MESSAGES.size() > 100) {
+        if (MESSAGES.size() > TeamMessages.MAX_MESSAGES_PER_TEAM) {
             MESSAGES.remove(0);
         }
     }

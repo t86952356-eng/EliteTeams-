@@ -2,7 +2,9 @@ package com.elitaha.eliteteams.team;
 
 import com.elitaha.eliteteams.EliteTeams;
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +23,6 @@ import java.util.UUID;
 public class TeamManager {
     public static final int NAME_MIN_LENGTH = 3;
     public static final int NAME_MAX_LENGTH = 24;
-    public static final int MAX_MEMBERS = 50;
     private static final String NAME_PATTERN = "^[A-Za-z0-9 _-]+$";
     private static final Logger LOGGER = EliteTeams.LOGGER;
 
@@ -98,6 +99,24 @@ public class TeamManager {
         save();
     }
 
+    /**
+     * Transfers ownership to an existing member.
+     */
+    public void transferOwnership(Team team, UUID newOwnerId) {
+        team.setOwnerId(newOwnerId);
+        save();
+    }
+
+    /**
+     * Renames a team and refreshes the name index.
+     */
+    public void renameTeam(Team team, String newName) {
+        teamIdByNameLower.remove(team.getName().toLowerCase(Locale.ROOT));
+        team.setName(newName);
+        teamIdByNameLower.put(newName.toLowerCase(Locale.ROOT), team.getId());
+        save();
+    }
+
     public void disbandTeam(Team team) {
         for (UUID memberId : team.getMembers()) {
             teamIdByPlayer.remove(memberId);
@@ -120,27 +139,54 @@ public class TeamManager {
         }
     }
 
-    public void load() {
+    /**
+     * Loads teams.json. Old versions stored the chat history inside every
+     * team object; those messages are migrated into the given separate
+     * message store, and the team file is rewritten clean.
+     */
+    public void load(TeamMessages messagesStore) {
         teamsById.clear();
         teamIdByPlayer.clear();
         teamIdByNameLower.clear();
         if (!Files.exists(storageFile)) {
             return;
         }
+        boolean migrated = false;
         try (Reader reader = Files.newBufferedReader(storageFile, StandardCharsets.UTF_8)) {
             JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
             if (root.has("teams")) {
                 for (var element : root.getAsJsonArray("teams")) {
-                    Team team = Team.fromJson(element.getAsJsonObject());
+                    JsonObject teamJson = element.getAsJsonObject();
+                    Team team = Team.fromJson(teamJson);
                     teamsById.put(team.getId(), team);
                     teamIdByNameLower.put(team.getName().toLowerCase(Locale.ROOT), team.getId());
                     for (UUID memberId : team.getMembers()) {
                         teamIdByPlayer.put(memberId, team.getId());
                     }
+                    if (teamJson.has("messages")) {
+                        migrateMessages(team, teamJson.getAsJsonArray("messages"), messagesStore);
+                        migrated = true;
+                    }
                 }
             }
         } catch (Exception exception) {
             LOGGER.error("Failed to load teams from {}", storageFile, exception);
+        }
+        if (migrated) {
+            LOGGER.info("Migrated chat history of {} teams into the new message store", teamsById.size());
+            messagesStore.save();
+            save();
+        }
+    }
+
+    private static void migrateMessages(Team team, JsonArray array, TeamMessages messagesStore) {
+        for (JsonElement element : array) {
+            JsonObject message = element.getAsJsonObject();
+            messagesStore.add(team.getId(),
+                    UUID.fromString(message.get("sender").getAsString()),
+                    message.has("name") ? message.get("name").getAsString() : "Unknown",
+                    team.isOwner(UUID.fromString(message.get("sender").getAsString())),
+                    message.has("text") ? message.get("text").getAsString() : "");
         }
     }
 
@@ -155,7 +201,8 @@ public class TeamManager {
                 array.add(team.toJson());
             }
             root.add("teams", array);
-            Files.write(storageFile, new Gson().toJson(root).getBytes(StandardCharsets.UTF_8));
+            Gson gson = new GsonBuilder().setPrettyPrinting().create();
+            Files.write(storageFile, gson.toJson(root).getBytes(StandardCharsets.UTF_8));
         } catch (Exception exception) {
             LOGGER.error("Failed to save teams to {}", storageFile, exception);
         }

@@ -4,8 +4,11 @@ import com.elitaha.eliteteams.command.EliteTeamsCommand;
 import com.elitaha.eliteteams.network.TeamActionPayload;
 import com.elitaha.eliteteams.network.TeamChatPayload;
 import com.elitaha.eliteteams.network.TeamDataPayload;
+import com.elitaha.eliteteams.team.EliteTeamsConfig;
+import com.elitaha.eliteteams.team.PlayerStatsManager;
 import com.elitaha.eliteteams.team.TeamActions;
 import com.elitaha.eliteteams.team.TeamManager;
+import com.elitaha.eliteteams.team.TeamMessages;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -13,11 +16,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.slf4j.Logger;
 
@@ -26,8 +32,13 @@ public class EliteTeams {
     public static final String MOD_ID = "eliteteams";
     public static final Logger LOGGER = LogUtils.getLogger();
 
+    private static final long STATS_SAVE_INTERVAL_TICKS = 6000L; // 5 minutes
+
     private static TeamManager teamManager;
+    private static TeamMessages teamMessages;
+    private static PlayerStatsManager playerStats;
     private static MinecraftServer server;
+    private static long statSaveCounter;
 
     public EliteTeams(IEventBus modEventBus) {
         modEventBus.addListener(this::registerPayloads);
@@ -36,6 +47,9 @@ public class EliteTeams {
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> onServerStarted(event));
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> onServerStopping(event));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> onPlayerLoggedIn(event));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> onPlayerLoggedOut(event));
+        NeoForge.EVENT_BUS.addListener((LivingEvent.LivingJumpEvent event) -> onPlayerJump(event));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> onServerTick(event));
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
@@ -58,21 +72,45 @@ public class EliteTeams {
         return teamManager;
     }
 
+    public static TeamMessages getTeamMessages() {
+        return teamMessages;
+    }
+
+    public static PlayerStatsManager getPlayerStats() {
+        return playerStats;
+    }
+
     public static MinecraftServer getServer() {
         return server;
     }
 
     private static void onServerStarted(ServerStartedEvent event) {
         server = event.getServer();
-        teamManager = new TeamManager(event.getServer().getWorldPath(LevelResource.ROOT).resolve("eliteteams").resolve("teams.json"));
-        teamManager.load();
-        LOGGER.info("Loaded {} teams", teamManager.getTeamCount());
+        EliteTeamsConfig.loadOrCreate(FMLPaths.CONFIGDIR.get());
+        java.nio.Path dataFolder = event.getServer().getWorldPath(LevelResource.ROOT).resolve("eliteteams");
+        teamMessages = new TeamMessages(dataFolder.resolve("teams_messages.json"));
+        teamMessages.load();
+        teamManager = new TeamManager(dataFolder.resolve("teams.json"));
+        teamManager.load(teamMessages);
+        playerStats = new PlayerStatsManager(dataFolder.resolve("player_stats.json"));
+        playerStats.load();
+        statSaveCounter = 0L;
+        LOGGER.info("Loaded {} teams (member limit {})", teamManager.getTeamCount(),
+                EliteTeamsConfig.maxTeamMembers());
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
+        if (playerStats != null) {
+            playerStats.onServerStop();
+            playerStats = null;
+        }
         if (teamManager != null) {
             teamManager.save();
             teamManager = null;
+        }
+        if (teamMessages != null) {
+            teamMessages.save();
+            teamMessages = null;
         }
         server = null;
     }
@@ -80,6 +118,33 @@ public class EliteTeams {
     private static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (teamManager != null && event.getEntity() instanceof ServerPlayer player) {
             teamManager.updatePlayerName(player);
+            if (playerStats != null) {
+                playerStats.onLogin(player.getUUID(), player.getGameProfile().getName());
+            }
+        }
+    }
+
+    private static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && playerStats != null) {
+            playerStats.onLogout(player.getUUID());
+        }
+    }
+
+    private static void onPlayerJump(LivingEvent.LivingJumpEvent event) {
+        if (playerStats != null && event.getEntity() instanceof ServerPlayer player
+                && !player.level().isClientSide) {
+            playerStats.addJump(player.getUUID());
+        }
+    }
+
+    private static void onServerTick(ServerTickEvent.Post event) {
+        if (playerStats == null) {
+            return;
+        }
+        // Lightweight periodic save of lifetime stats (playtime, jumps).
+        if (++statSaveCounter >= STATS_SAVE_INTERVAL_TICKS) {
+            statSaveCounter = 0L;
+            playerStats.save();
         }
     }
 

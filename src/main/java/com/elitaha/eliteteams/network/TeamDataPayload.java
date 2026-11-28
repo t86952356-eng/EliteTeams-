@@ -11,10 +11,10 @@ import java.util.UUID;
 
 /**
  * Server-to-client snapshot of everything an EliteTeams screen needs:
- * either the full data of the player's team (members, chat history, join
- * requests for the owner) or the list of all existing teams for players
- * who are not in a team yet. Also carries a status message and the screen
- * the client should open.
+ * either the full data of the player's team (members with lifetime stats,
+ * chat history, join requests for the owner) or the list of all existing
+ * teams for players who are not in a team yet. Also carries a status
+ * message, the configured member limit and the screen to open.
  */
 public record TeamDataPayload(
         int openScreen,
@@ -27,7 +27,8 @@ public record TeamDataPayload(
         List<MemberEntry> members,
         List<ChatEntry> messages,
         List<RequestEntry> requests,
-        List<TeamEntry> teams
+        List<TeamEntry> teams,
+        int maxMembers
 ) implements CustomPacketPayload {
 
     public static final int OPEN_NONE = 0;
@@ -36,7 +37,8 @@ public record TeamDataPayload(
     public static final int OPEN_CHAT = 3;
     public static final int OPEN_JOIN = 4;
 
-    public record MemberEntry(String name, UUID id, boolean owner, boolean online) {
+    public record MemberEntry(String name, UUID id, boolean owner, boolean online,
+                              long playtimeMillis, long jumps) {
     }
 
     public record ChatEntry(String name, UUID id, boolean owner, String text) {
@@ -56,6 +58,7 @@ public record TeamDataPayload(
         public TeamDataPayload decode(ByteBuf buffer) {
             int openScreen = TeamActionPayload.readVarInt(buffer);
             String status = TeamActionPayload.readSmallUtf(buffer);
+            int maxMembers = TeamActionPayload.readVarInt(buffer);
             boolean hasTeam = buffer.readBoolean();
             String teamName = "";
             int teamColor = 0;
@@ -77,7 +80,9 @@ public record TeamDataPayload(
                             TeamActionPayload.readSmallUtf(buffer),
                             TeamActionPayload.readUuid(buffer),
                             buffer.readBoolean(),
-                            buffer.readBoolean()));
+                            buffer.readBoolean(),
+                            buffer.readLong(),
+                            TeamActionPayload.readVarLong(buffer)));
                 }
                 members = memberList;
                 int messageCount = TeamActionPayload.readVarInt(buffer);
@@ -112,13 +117,14 @@ public record TeamDataPayload(
                 teams = teamList;
             }
             return new TeamDataPayload(openScreen, status, hasTeam, teamName, teamColor,
-                    teamOpen, isOwner, members, messages, requests, teams);
+                    teamOpen, isOwner, members, messages, requests, teams, maxMembers);
         }
 
         @Override
         public void encode(ByteBuf buffer, TeamDataPayload payload) {
             TeamActionPayload.writeVarInt(buffer, payload.openScreen);
             TeamActionPayload.writeSmallUtf(buffer, payload.status == null ? "" : payload.status);
+            TeamActionPayload.writeVarInt(buffer, payload.maxMembers);
             buffer.writeBoolean(payload.hasTeam);
             if (payload.hasTeam) {
                 TeamActionPayload.writeSmallUtf(buffer, payload.teamName);
@@ -131,6 +137,8 @@ public record TeamDataPayload(
                     TeamActionPayload.writeUuid(buffer, entry.id());
                     buffer.writeBoolean(entry.owner());
                     buffer.writeBoolean(entry.online());
+                    buffer.writeLong(entry.playtimeMillis());
+                    TeamActionPayload.writeVarLong(buffer, entry.jumps());
                 }
                 TeamActionPayload.writeVarInt(buffer, payload.messages.size());
                 for (ChatEntry entry : payload.messages) {

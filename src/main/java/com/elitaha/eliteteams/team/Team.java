@@ -15,28 +15,23 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * A team. Owns its members, its chat history and the pending join
- * requests, and knows whether it is public (instant join) or private
- * (invite or approved request required).
+ * A team. Owns its members and the pending join requests, and knows
+ * whether it is public (instant join) or private (invite or approved
+ * request required). Team chat history lives in its own file, see
+ * {@link TeamMessages}.
  */
 public class Team {
-    public static final int MAX_CHAT_HISTORY = 100;
-
     private final UUID id;
-    private final String name;
-    private final UUID ownerId;
+    private String name;
+    private UUID ownerId;
     private final long createdAt;
     private int colorIndex;
     private boolean open;
     private final Set<UUID> members = new LinkedHashSet<>();
     private final Map<UUID, String> memberNames = new LinkedHashMap<>();
     private final List<JoinRequest> requests = new ArrayList<>();
-    private final List<ChatMessage> messages = new ArrayList<>();
 
     public record JoinRequest(UUID id, String name, long time) {
-    }
-
-    public record ChatMessage(UUID senderId, String senderName, String text, long time) {
     }
 
     public Team(UUID id, String name, UUID ownerId, long createdAt, int colorIndex, boolean open) {
@@ -56,8 +51,22 @@ public class Team {
         return name;
     }
 
+    /**
+     * Renames the team. The caller must update the name index.
+     */
+    public void setName(String name) {
+        this.name = name;
+    }
+
     public UUID getOwnerId() {
         return ownerId;
+    }
+
+    /**
+     * Transfers ownership to another existing member.
+     */
+    public void setOwnerId(UUID ownerId) {
+        this.ownerId = ownerId;
     }
 
     public long getCreatedAt() {
@@ -137,17 +146,6 @@ public class Team {
         return requests.removeIf(request -> request.id().equals(playerId));
     }
 
-    public List<ChatMessage> getMessages() {
-        return Collections.unmodifiableList(messages);
-    }
-
-    public void addChatMessage(ChatMessage message) {
-        messages.add(message);
-        while (messages.size() > MAX_CHAT_HISTORY) {
-            messages.remove(0);
-        }
-    }
-
     public JsonObject toJson() {
         JsonObject object = new JsonObject();
         object.addProperty("id", id.toString());
@@ -173,16 +171,6 @@ public class Team {
             requestArray.add(entry);
         }
         object.add("requests", requestArray);
-        JsonArray messageArray = new JsonArray();
-        for (ChatMessage message : messages) {
-            JsonObject entry = new JsonObject();
-            entry.addProperty("sender", message.senderId().toString());
-            entry.addProperty("name", message.senderName());
-            entry.addProperty("text", message.text());
-            entry.addProperty("time", message.time());
-            messageArray.add(entry);
-        }
-        object.add("messages", messageArray);
         return object;
     }
 
@@ -210,17 +198,6 @@ public class Team {
                 team.requests.add(new JoinRequest(
                         UUID.fromString(entry.get("uuid").getAsString()),
                         entry.has("name") ? entry.get("name").getAsString() : "Unknown",
-                        entry.has("time") ? entry.get("time").getAsLong() : 0L
-                ));
-            }
-        }
-        if (object.has("messages")) {
-            for (JsonElement element : object.getAsJsonArray("messages")) {
-                JsonObject entry = element.getAsJsonObject();
-                team.messages.add(new ChatMessage(
-                        UUID.fromString(entry.get("sender").getAsString()),
-                        entry.has("name") ? entry.get("name").getAsString() : "Unknown",
-                        entry.has("text") ? entry.get("text").getAsString() : "",
                         entry.has("time") ? entry.get("time").getAsLong() : 0L
                 ));
             }

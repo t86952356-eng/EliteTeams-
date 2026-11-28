@@ -2,7 +2,6 @@ package com.elitaha.eliteteams.client.gui;
 
 import com.elitaha.eliteteams.client.modern.Icons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
-import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
 import com.elitaha.eliteteams.client.widget.ModernButton;
 import com.elitaha.eliteteams.network.TeamActionPayload;
@@ -11,16 +10,16 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The join-requests screen for the team owner (280 x 420): every pending
- * request with smooth accept/reject buttons.
+ * The join-requests screen for the team owner (560 x 420 design units):
+ * every pending request with smooth accept/reject buttons.
  */
 public class JoinRequestsScreen extends EliteScreen {
-    private static final int WIDTH = 280;
+    private static final int WIDTH = 560;
     private static final int HEIGHT = 420;
-    private static final int ROW_HEIGHT = 44;
-    private static final int ROW_SPACING = 8;
-    private static final int LIST_TOP = 64;
-    private static final int LIST_BOTTOM = 382;
+    private static final float ROW_HEIGHT = 44.0F;
+    private static final float ROW_SPACING = 8.0F;
+    private static final float LIST_TOP = 64.0F;
+    private static final float LIST_BOTTOM = 352.0F;
 
     public JoinRequestsScreen() {
         super(Component.literal("Join Requests"), WIDTH, HEIGHT);
@@ -30,36 +29,45 @@ public class JoinRequestsScreen extends EliteScreen {
     protected void layout() {
         int x = this.panelX;
         int y = this.panelY;
-        int rowY = y + LIST_TOP;
+        float rowY = y + ui(LIST_TOP);
         for (ClientTeamState.Request request : ClientTeamState.REQUESTS) {
-            if (rowY + ROW_HEIGHT > y + LIST_BOTTOM) {
+            if (rowY + ui(ROW_HEIGHT) > y + ui(LIST_BOTTOM)) {
                 break;
             }
-            int currentY = rowY;
-            this.addRenderableWidget(new ModernButton(x + 16, currentY,
-                    WIDTH - 32 - 2 * 60 - 18, ROW_HEIGHT,
+            float currentY = rowY;
+            float acceptX = x + this.panelWidth - ui(16.0F) - ui(60.0F) - ui(6.0F) - ui(60.0F);
+            float buttonY = currentY + (ui(ROW_HEIGHT) - ui(30.0F)) / 2.0F;
+            this.addRenderableWidget(new ModernButton(
+                    Math.round(x + ui(16.0F)), Math.round(currentY),
+                    Math.round(ui(WIDTH - 32.0F - 2 * 60.0F - 18.0F)), Math.round(ui(ROW_HEIGHT)),
                     Component.literal(request.name()), button -> {
                     })
                     .icon(Icons.Type.PERSON)
                     .fontSize(ModernTheme.FONT_TEXT));
-            this.addRenderableWidget(new ModernButton(x + WIDTH - 16 - 60 - 6 - 60, currentY + (ROW_HEIGHT - 30) / 2,
-                    60, 30, Component.literal("Accept"),
+            this.addRenderableWidget(new ModernButton(
+                    Math.round(acceptX), Math.round(buttonY),
+                    Math.round(ui(60.0F)), Math.round(ui(30.0F)),
+                    Component.literal("Accept"),
                     button -> PacketDistributor.sendToServer(TeamActionPayload.accept(request.id())))
                     .colors(ModernTheme.GREEN, ModernTheme.GREEN_HOVER, ModernTheme.GREEN)
                     .textColor(ModernTheme.TEXT_ON_ACCENT)
                     .icon(Icons.Type.CHECK)
                     .fontSize(ModernTheme.FONT_SMALL));
-            this.addRenderableWidget(new ModernButton(x + WIDTH - 16 - 60, currentY + (ROW_HEIGHT - 30) / 2,
-                    60, 30, Component.literal("Reject"),
+            this.addRenderableWidget(new ModernButton(
+                    Math.round(x + this.panelWidth - ui(16.0F) - ui(60.0F)), Math.round(buttonY),
+                    Math.round(ui(60.0F)), Math.round(ui(30.0F)),
+                    Component.literal("Reject"),
                     button -> PacketDistributor.sendToServer(TeamActionPayload.reject(request.id())))
                     .colors(ModernTheme.RED, ModernTheme.RED_HOVER, ModernTheme.RED)
                     .textColor(0xFFFFFFFF)
                     .icon(Icons.Type.CROSS)
                     .fontSize(ModernTheme.FONT_SMALL));
-            rowY += ROW_HEIGHT + ROW_SPACING;
+            rowY += ui(ROW_HEIGHT) + ui(ROW_SPACING);
         }
 
-        this.addRenderableWidget(new ModernButton(x + 24, y + HEIGHT - 24 - 26, WIDTH - 48, 26,
+        this.addRenderableWidget(new ModernButton(
+                Math.round(x + ui(24.0F)), Math.round(y + ui(HEIGHT - 24.0F - 26.0F)),
+                Math.round(ui(220.0F)), Math.round(ui(26.0F)),
                 Component.literal("Back"), button -> goBack())
                 .icon(Icons.Type.ARROW_LEFT));
     }
@@ -76,8 +84,8 @@ public class JoinRequestsScreen extends EliteScreen {
         ModernFont font = ModernFont.get();
         if (ClientTeamState.REQUESTS.isEmpty()) {
             font.drawCentered(graphics, "No pending requests.",
-                    this.panelX + WIDTH * 0.5F, this.panelY + 200.0F,
-                    ModernTheme.FONT_TEXT, ModernTheme.TEXT_HINT);
+                    this.panelX + this.panelWidth * 0.5F, this.panelY + ui(200.0F),
+                    ModernTheme.fs(ModernTheme.FONT_TEXT), ModernTheme.TEXT_HINT);
         }
     }
 

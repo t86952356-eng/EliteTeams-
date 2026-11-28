@@ -23,6 +23,7 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
     public static final String ACTION_ACCEPT = "accept";
     public static final String ACTION_REJECT = "reject";
     public static final String ACTION_LEAVE = "leave";
+    public static final String ACTION_UPDATE = "update";
 
     public static final TeamActionPayload menu() {
         return new TeamActionPayload(ACTION_MENU, "", "", 0, false);
@@ -58,6 +59,10 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
 
     public static final TeamActionPayload leave() {
         return new TeamActionPayload(ACTION_LEAVE, "", "", 0, false);
+    }
+
+    public static final TeamActionPayload update(String name, int colorIndex, boolean open) {
+        return new TeamActionPayload(ACTION_UPDATE, name, "", colorIndex, open);
     }
 
     public static final Type<TeamActionPayload> TYPE =
@@ -131,6 +136,32 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
 
     static UUID readUuid(ByteBuf buffer) {
         return new UUID(buffer.readLong(), buffer.readLong());
+    }
+
+    /**
+     * Minecraft-compatible VarLong encoding written on a raw ByteBuf.
+     */
+    static void writeVarLong(ByteBuf buffer, long value) {
+        while ((value & -128L) != 0L) {
+            buffer.writeByte((int) (value & 127L) | 128);
+            value >>>= 7;
+        }
+        buffer.writeByte((int) value);
+    }
+
+    static long readVarLong(ByteBuf buffer) {
+        long value = 0L;
+        int position = 0;
+        byte currentByte;
+        do {
+            currentByte = buffer.readByte();
+            value |= (long) (currentByte & 127) << position;
+            position += 7;
+            if (position >= 64) {
+                throw new RuntimeException("VarLong too big");
+            }
+        } while ((currentByte & 128) != 0);
+        return value;
     }
 
     @Override

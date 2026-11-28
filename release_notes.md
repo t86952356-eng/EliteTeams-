@@ -1,22 +1,30 @@
-# EliteTeams v1.2.0
+# EliteTeams v1.3.0
 
-A huge update: a modern non-pixelated interface and a full team experience.
+A big interface and team-system update: responsive menus, an Arabic-capable chat, a members sidebar with lifetime stats, and safer team ownership.
 
 ## New Features
 
-- New modern interface for all EliteTeams menus: smooth rounded panels, buttons and text just like a modern website - no pixelated look anymore, at any screen and GUI scale.
-- The main menu is now twice as tall and a bit wider, with two large action cards: CreateTeam and JoinTeam.
-- Create Team screen: type the team name, pick from 20 team colors, and choose whether the team is public or private.
-- Public teams can be joined instantly by anyone. Private teams need an approved join request or an invite.
-- New team home screen: a private group chat for your team. Every message shows the sender's round skin face, their name, and their rank in parentheses: Owner in gold or Member in gray.
-- Send messages with the send button or the Enter key. Messages scroll smoothly and the chat keeps following new messages.
-- Join Team screen: browse every team with its color, public/private type and member count. Join public teams instantly, or send a join request for private ones.
-- Team owners get a Requests button with a red badge count. Accept or reject each request with clean green and red buttons.
-- Team chat history is saved (last 100 messages), and join requests stay until handled.
-- The /EliteTeams command now opens the right screen automatically: the main menu if you have no team, or your team chat if you do.
-- /EliteTeams create now accepts an optional color number (0-19) and team type (public/private).
+- All menus are now responsive: panels, text and icons automatically adapt to the window size and GUI scale. Large screens get a slightly bigger menu, small screens shrink it, and the menu is never cut in half anymore.
+- The main menu is now a wide panel: the CreateTeam and JoinTeam cards sit side by side instead of stacked.
+- New hover animations for the two main cards: the card smoothly grows a little, its border turns orange (CreateTeam) or sky blue (JoinTeam), a soft 20% color tint fills the card under the text and icon, and a diagonal glass gleam repeatedly sweeps across it.
+- Arabic text support in all mod menus: a bundled Arabic font (Noto Sans Arabic) with correct letter joining and right-to-left layout, exactly like the modern text system used for English. Arabic team-chat messages now render correctly.
+- New team members sidebar in the team screen: every member shows a framed square skin face, a small green (online) or gray (offline) dot, the member name with the rank color, the total hours played on the server, and the total lifetime jump count.
+- New Profile button in the sidebar (opens the member profile - customization coming soon) and a Settings button for the team owner only.
+- Team settings screen (owner only): rename the team, change its color, and switch it between public and private.
+- Leave confirmation dialog: the owner is warned that ownership will be transferred to the most active member, or that the team will be deleted when they are the last member.
+- When the owner leaves, ownership is now transferred to the member with the most playtime. If no members remain, the team is deleted completely, including its saved messages.
+- New server config file config/EliteTeams/service_config.json with a maxTeamMembers option (default 4). Full teams reject join requests, invites and instant joins.
+- New members count in lists: teams show n/max members, and full teams display a red Full badge.
+
+## Improvements
+
+- Chat message bubbles now fit their content: short messages get a small bubble, longer messages wrap to multiple lines and the bubble grows with them.
+- Skin faces are now framed squares with rounded corners showing the full face at a natural zoom level (previously a zoomed circle).
+- Long typed messages now scroll inside the message box instead of overflowing outside it.
+- Team chat history is saved in its own file (teams_messages.json) with a 50-message limit per team: the oldest message is dropped when a new one arrives. teams.json is now organized and clean.
+- Lifetime player stats (playtime and jumps) are saved to player_stats.json every 5 minutes, on logout and on server shutdown.
 
 ## Fixes
 
-- Team menu opens correctly for every player and screen size.
-- Invite command suggestions still show only online player names (no @a, @s, @p, @e).
+- Fixed skin faces appearing zoomed like under a microscope (a rounding bug in the round texture shader).
+- Fixed long text drawing outside the message input box.

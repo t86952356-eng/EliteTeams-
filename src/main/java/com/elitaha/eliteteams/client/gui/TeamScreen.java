@@ -9,12 +9,13 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The main EliteTeams menu (280 x 420): two large action cards in the
- * middle of the panel, CreateTeam and JoinTeam, for players who are not
+ * The main EliteTeams menu: a wide panel (840 x 420 design units) with
+ * the two large action cards side by side in the middle, CreateTeam
+ * (orange hover) and JoinTeam (sky-blue hover), for players who are not
  * in a team yet.
  */
 public class TeamScreen extends EliteScreen {
-    private static final int WIDTH = 280;
+    private static final int WIDTH = 840;
     private static final int HEIGHT = 420;
 
     public TeamScreen() {
@@ -25,17 +26,26 @@ public class TeamScreen extends EliteScreen {
     protected void layout() {
         int x = this.panelX;
         int y = this.panelY;
+
+        float cardWidth = ui(350.0F);
+        float cardHeight = ui(180.0F);
+        float gap = ui(40.0F);
+        float totalWidth = cardWidth * 2.0F + gap;
+        float left = x + (this.panelWidth - totalWidth) * 0.5F;
+        float cardY = y + ui(120.0F);
+
         this.addRenderableWidget(new TeamCardButton(
-                x + 24, y + 80, WIDTH - 48, 130,
+                Math.round(left), Math.round(cardY), Math.round(cardWidth), Math.round(cardHeight),
                 Icons.Type.PLUS,
                 "CreateTeam", "Create your own team",
-                ModernTheme.ACCENT,
+                ModernTheme.ACCENT_ORANGE,
                 button -> openCreateScreen()));
         this.addRenderableWidget(new TeamCardButton(
-                x + 24, y + 228, WIDTH - 48, 130,
+                Math.round(left + cardWidth + gap), Math.round(cardY),
+                Math.round(cardWidth), Math.round(cardHeight),
                 Icons.Type.ENTER,
                 "JoinTeam", "Browse teams and join",
-                ModernTheme.ACCENT_BLUE,
+                ModernTheme.ACCENT_SKY,
                 button -> PacketDistributor.sendToServer(TeamActionPayload.joinList())));
     }
 
