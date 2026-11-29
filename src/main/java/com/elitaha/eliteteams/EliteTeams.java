@@ -37,7 +37,7 @@ public class EliteTeams {
     public static final String MOD_ID = "eliteteams";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    private static final long STATS_SAVE_INTERVAL_TICKS = 6000L; // 5 minutes
+    private static final long STATS_SAVE_INTERVAL_TICKS = 600L; // 30 seconds
 
     private static TeamManager teamManager;
     private static TeamMessages teamMessages;
@@ -122,23 +122,26 @@ public class EliteTeams {
     }
 
     private static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (teamManager != null && event.getEntity() instanceof ServerPlayer player) {
-            teamManager.updatePlayerName(player);
-            if (playerStats != null) {
-                playerStats.onLogin(player.getUUID(), player.getGameProfile().getName());
-            }
-            // Refresh the team screens of the other online members so
-            // presence dots and live stats update immediately.
-            Team team = teamManager.getTeamOf(player.getUUID());
-            if (team != null) {
-                TeamActions.broadcastTeamSnapshot(team, player.getUUID(), "", TeamDataPayload.OPEN_NONE);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            // Static session tracking: always recorded first, even when
+            // this fires before the server-started hook created the
+            // managers (single-player world reloads).
+            PlayerStatsManager.onLogin(player.getUUID(), player.getGameProfile().getName());
+            if (teamManager != null) {
+                teamManager.updatePlayerName(player);
+                // Refresh the team screens of the other online members so
+                // presence dots and live stats update immediately.
+                Team team = teamManager.getTeamOf(player.getUUID());
+                if (team != null) {
+                    TeamActions.broadcastTeamSnapshot(team, player.getUUID(), "", TeamDataPayload.OPEN_NONE);
+                }
             }
         }
     }
 
     private static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && playerStats != null) {
-            playerStats.onLogout(player.getUUID());
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PlayerStatsManager.onLogout(player.getUUID());
             // Refresh the team screens of the remaining online members.
             if (teamManager != null) {
                 Team team = teamManager.getTeamOf(player.getUUID());
@@ -150,9 +153,9 @@ public class EliteTeams {
     }
 
     private static void onPlayerJump(LivingEvent.LivingJumpEvent event) {
-        if (playerStats != null && event.getEntity() instanceof ServerPlayer player
+        if (event.getEntity() instanceof ServerPlayer player
                 && !player.level().isClientSide) {
-            playerStats.addJump(player.getUUID());
+            PlayerStatsManager.addJump(player.getUUID(), player.getGameProfile().getName());
         }
     }
 

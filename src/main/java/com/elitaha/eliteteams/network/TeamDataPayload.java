@@ -21,6 +21,7 @@ public record TeamDataPayload(
         int openScreen,
         String status,
         int maxMembers,
+        boolean allowTeamCreation,
         boolean hasTeam,
         long selfPlaytimeMillis,
         long selfJumps,
@@ -64,6 +65,7 @@ public record TeamDataPayload(
             int openScreen = TeamActionPayload.readVarInt(buffer);
             String status = TeamActionPayload.readSmallUtf(buffer);
             int maxMembers = TeamActionPayload.readVarInt(buffer);
+            boolean allowTeamCreation = buffer.readBoolean();
             long selfPlaytimeMillis = buffer.readLong();
             long selfJumps = TeamActionPayload.readVarLong(buffer);
             boolean hasTeam = buffer.readBoolean();
@@ -128,7 +130,7 @@ public record TeamDataPayload(
                 }
                 teams = teamList;
             }
-            return new TeamDataPayload(openScreen, status, maxMembers, hasTeam,
+            return new TeamDataPayload(openScreen, status, maxMembers, allowTeamCreation, hasTeam,
                     selfPlaytimeMillis, selfJumps,
                     teamName, teamColor, teamOpen, isOwner, disablePvp, requestsLocked,
                     members, messages, requests, teams);
@@ -139,6 +141,7 @@ public record TeamDataPayload(
             TeamActionPayload.writeVarInt(buffer, payload.openScreen);
             TeamActionPayload.writeSmallUtf(buffer, payload.status == null ? "" : payload.status);
             TeamActionPayload.writeVarInt(buffer, payload.maxMembers);
+            buffer.writeBoolean(payload.allowTeamCreation);
             buffer.writeLong(payload.selfPlaytimeMillis);
             TeamActionPayload.writeVarLong(buffer, payload.selfJumps);
             buffer.writeBoolean(payload.hasTeam);

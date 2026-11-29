@@ -13,12 +13,18 @@ import net.minecraft.util.Mth;
 /**
  * A modern pill-shaped toggle switch (like website switches), drawn with
  * the smooth SDF renderer. Renders an optional icon and its label on the
- * left side.
+ * left side. Only the switch itself responds to clicks and hover - the
+ * label and the rest of the row stay inert.
  */
 public class ModernToggleButton extends AbstractWidget {
     public interface OnToggle {
         void onToggle(ModernToggleButton button, boolean value);
     }
+
+    // Switch geometry (design units, scaled by the dynamic UI scale)
+    private static final float TRACK_WIDTH = 31.0F;
+    private static final float TRACK_HEIGHT = 17.0F;
+    private static final float KNOB_DIAMETER = 11.5F;
 
     private final OnToggle onToggle;
     private boolean value;
@@ -47,6 +53,27 @@ public class ModernToggleButton extends AbstractWidget {
         return this.value;
     }
 
+    /**
+     * The switch track rectangle (screen coordinates).
+     */
+    private float trackX() {
+        return getX() + getWidth() - (TRACK_WIDTH * ModernTheme.scale());
+    }
+
+    private float trackY() {
+        return getY() + (getHeight() - (TRACK_HEIGHT * ModernTheme.scale())) * 0.5F;
+    }
+
+    /**
+     * Only the switch itself counts as hover/click area.
+     */
+    @Override
+    public boolean isMouseOver(double mouseX, double mouseY) {
+        return this.active && this.visible
+                && mouseX >= trackX() && mouseX <= trackX() + (TRACK_WIDTH * ModernTheme.scale())
+                && mouseY >= trackY() && mouseY <= trackY() + (TRACK_HEIGHT * ModernTheme.scale());
+    }
+
     @Override
     public void onClick(double mouseX, double mouseY) {
         this.value = !this.value;
@@ -60,10 +87,10 @@ public class ModernToggleButton extends AbstractWidget {
         this.knobAnimation = Mth.lerp(0.35F, this.knobAnimation, this.value ? 1.0F : 0.0F);
         ModernFont font = ModernFont.get();
 
-        float trackWidth = 36.0F;
-        float trackHeight = 20.0F;
-        float trackX = getX() + getWidth() - trackWidth;
-        float trackY = getY() + (getHeight() - trackHeight) * 0.5F;
+        float trackWidth = (TRACK_WIDTH * ModernTheme.scale());
+        float trackHeight = (TRACK_HEIGHT * ModernTheme.scale());
+        float trackX = trackX();
+        float trackY = trackY();
 
         int trackOff = ModernButton.blend(ModernTheme.BUTTON_BG, ModernTheme.BUTTON_BG_HOVER, this.isHovered() ? 1.0F : 0.0F);
         int trackOn = ModernButton.blend(ModernTheme.ACCENT_PRESSED, ModernTheme.ACCENT, this.knobAnimation);
@@ -74,7 +101,7 @@ public class ModernToggleButton extends AbstractWidget {
         ModernGraphics.fillRoundRect(graphics, trackX, trackY, trackWidth, trackHeight,
                 trackHeight * 0.5F, trackColor);
 
-        float knobDiameter = 14.0F;
+        float knobDiameter = (KNOB_DIAMETER * ModernTheme.scale());
         float knobMargin = (trackHeight - knobDiameter) * 0.5F;
         float knobX = trackX + knobMargin + (trackWidth - knobDiameter - knobMargin * 2.0F) * this.knobAnimation;
         float knobY = trackY + knobMargin;

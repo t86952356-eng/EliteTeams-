@@ -10,6 +10,7 @@ import com.elitaha.eliteteams.network.TeamChatPayload;
 import com.elitaha.eliteteams.network.TeamDataPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 
 /**
  * Client-side handlers for the EliteTeams network payloads. Runs on the
@@ -25,7 +26,13 @@ public final class ClientPayloadHandlers {
         Screen current = minecraft.screen;
         if (payload.openScreen() != TeamDataPayload.OPEN_NONE) {
             switch (payload.openScreen()) {
-                case TeamDataPayload.OPEN_MAIN -> minecraft.setScreen(new TeamScreen());
+                // When the player opened the menu through the "Teams"
+                // button in the inventory, the main menu floats directly
+                // above the still-open inventory screen.
+                case TeamDataPayload.OPEN_MAIN -> minecraft.setScreen(
+                        current instanceof InventoryScreen inventory
+                                ? new TeamScreen(inventory)
+                                : new TeamScreen());
                 case TeamDataPayload.OPEN_CREATE -> minecraft.setScreen(new CreateTeamScreen());
                 case TeamDataPayload.OPEN_CHAT -> minecraft.setScreen(new TeamChatScreen());
                 case TeamDataPayload.OPEN_JOIN -> minecraft.setScreen(new JoinTeamScreen());

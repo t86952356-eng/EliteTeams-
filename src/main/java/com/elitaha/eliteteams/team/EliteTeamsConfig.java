@@ -19,14 +19,23 @@ import java.nio.file.Path;
 public final class EliteTeamsConfig {
     public static final int DEFAULT_MAX_TEAM_MEMBERS = 4;
     public static final int HARD_MAX_TEAM_MEMBERS = 100;
+    public static final boolean DEFAULT_ALLOW_TEAM_CREATION = true;
 
     private static int maxTeamMembers = DEFAULT_MAX_TEAM_MEMBERS;
+    private static boolean allowTeamCreation = DEFAULT_ALLOW_TEAM_CREATION;
 
     private EliteTeamsConfig() {
     }
 
     public static int maxTeamMembers() {
         return maxTeamMembers;
+    }
+
+    /**
+     * When false no player on the server can create a team.
+     */
+    public static boolean allowTeamCreation() {
+        return allowTeamCreation;
     }
 
     /**
@@ -41,6 +50,13 @@ public final class EliteTeamsConfig {
                     if (root.has("maxTeamMembers")) {
                         maxTeamMembers = clampMembers(root.get("maxTeamMembers").getAsInt());
                     }
+                    if (root.has("allowTeamCreation")) {
+                        allowTeamCreation = root.get("allowTeamCreation").getAsBoolean();
+                    } else {
+                        // Older config file: add the new option with its
+                        // default so it can be discovered and edited.
+                        save(file);
+                    }
                 }
             } else {
                 save(file);
@@ -49,6 +65,7 @@ public final class EliteTeamsConfig {
         } catch (Exception exception) {
             EliteTeams.LOGGER.error("Failed to load config {}, using defaults", file, exception);
             maxTeamMembers = DEFAULT_MAX_TEAM_MEMBERS;
+            allowTeamCreation = DEFAULT_ALLOW_TEAM_CREATION;
         }
     }
 
@@ -61,6 +78,7 @@ public final class EliteTeamsConfig {
             Files.createDirectories(file.getParent());
             JsonObject root = new JsonObject();
             root.addProperty("maxTeamMembers", maxTeamMembers);
+            root.addProperty("allowTeamCreation", allowTeamCreation);
             Gson gson = new GsonBuilder().setPrettyPrinting().create();
             Files.write(file, gson.toJson(root).getBytes(StandardCharsets.UTF_8));
         } catch (Exception exception) {

@@ -40,6 +40,7 @@ public final class ClientTeamState {
     public static boolean requestsLocked;
     public static String status = "";
     public static int maxMembers = 4;
+    public static boolean allowTeamCreation = true;
 
     // Own lifetime stats (work even without a team)
     public static long selfPlaytimeMillis;
@@ -59,6 +60,7 @@ public final class ClientTeamState {
         hasTeam = payload.hasTeam();
         status = payload.status();
         maxMembers = payload.maxMembers();
+        allowTeamCreation = payload.allowTeamCreation();
         selfPlaytimeMillis = payload.selfPlaytimeMillis();
         selfJumps = payload.selfJumps();
         snapshotTime = System.currentTimeMillis();

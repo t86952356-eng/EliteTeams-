@@ -14,20 +14,17 @@ import java.util.UUID;
  * Draws a player's skin face as a framed square.
  *
  * The face region (8,8)-(16,16) plus the hat overlay (40,8)-(48,16) of
- * the 64x64 skin texture is drawn as a square with a smooth frame border
- * around it, so the whole face is visible with a natural zoom level.
- *
- * The skin texture V axis runs opposite to the screen Y axis inside the
- * modern texture shader, so the V range is flipped here: the top of the
- * drawn face samples V = 16/64 and the bottom samples V = 8/64. Without
- * the flip the face renders upside down.
+ * the 64x64 skin texture is drawn with the vanilla texture blit - the
+ * exact same way the vanilla player list renders heads - so the
+ * orientation and pixels are always correct. A smooth rounded frame
+ * border is drawn around the face on top.
  */
 public final class FaceRenderer {
     private FaceRenderer() {
     }
 
     /**
-     * Draws the square framed face of the given player, or a colored
+     * Draws the framed square face of the given player, or a colored
      * placeholder with the initial when the skin is not available.
      */
     public static void drawFace(GuiGraphics graphics, UUID playerId, String name,
@@ -38,15 +35,13 @@ public final class FaceRenderer {
                 : null;
         if (info != null) {
             ResourceLocation skin = info.getSkin().texture();
-            // Face layer + hat overlay, square with squared corners
-            ModernGraphics.drawTexRoundRect(graphics, skin,
-                    x, y, size, size, radius,
-                    8.0F / 64.0F, 16.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F,
-                    0xFFFFFFFF, false);
-            ModernGraphics.drawTexRoundRect(graphics, skin,
-                    x, y, size, size, radius,
-                    40.0F / 64.0F, 16.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F,
-                    0xFFFFFFFF, false);
+            int px = Math.round(x);
+            int py = Math.round(y);
+            int ps = Math.max(1, Math.round(size));
+            // Face layer + hat overlay, drawn upright exactly like the
+            // vanilla player-list heads.
+            graphics.blit(skin, px, py, ps, ps, 8.0F, 8.0F, 8, 8, 64, 64);
+            graphics.blit(skin, px, py, ps, ps, 40.0F, 8.0F, 8, 8, 64, 64);
         } else {
             ModernGraphics.fillRoundRect(graphics, x, y, size, size, radius,
                     (fallbackColor & 0x33FFFFFF) | (fallbackColor & 0xFF000000));

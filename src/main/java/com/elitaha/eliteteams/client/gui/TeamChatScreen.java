@@ -17,14 +17,16 @@ import java.util.List;
 
 /**
  * The main team screen (860 x 440 design units). The window is split in
- * two: a left members section (a card per member with a big framed
- * square face, the presence dot, the name with the rank in parentheses
- * directly above the lifetime playtime and jump count, and a bottom
- * navigation bar with Profile, Settings and Invite), and the large group
- * chat area on the right. The team name with its type and member count
- * sits in the top-left corner of the header. Every message is a smooth
- * card whose background fits the message length, with the sender's
- * framed square face, name and rank.
+ * two: a left members section with a lighter background (a card per
+ * member with a big framed square face, the presence dot, the name with
+ * the rank in parentheses directly above the lifetime playtime and jump
+ * count, and a bottom navigation bar with Profile, Settings and Invite),
+ * and the large group chat area on the right. The team name with its
+ * type and member count sits in the top-left corner of the header.
+ * Every message is a messenger-style bubble (like Telegram): the
+ * sender's framed square face sits left, a small tail points from the
+ * bubble to the face, and the sender name with the rank in parentheses
+ * plus the message text live inside the bubble itself.
  */
 public class TeamChatScreen extends EliteScreen {
     private static final int WIDTH = 860;
@@ -38,6 +40,9 @@ public class TeamChatScreen extends EliteScreen {
     private static final float CARD_SPACING = 7.0F;
     private static final float FACE_SIZE = 19.0F;
     private static final float MEMBER_FACE_SIZE = 36.0F;
+    // Message bubble geometry: avatar - tail - bubble
+    private static final float TAIL_WIDTH = 7.0F;
+    private static final float BUBBLE_PAD = 9.0F;
     private static final int MAX_LINES_PER_MESSAGE = 13;
 
     private ModernEditBox input;
@@ -168,7 +173,7 @@ public class TeamChatScreen extends EliteScreen {
 
     private void confirmLeave() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new ConfirmLeaveScreen());
+            this.minecraft.setScreen(new ConfirmLeaveScreen(this));
         }
     }
 
@@ -199,7 +204,9 @@ public class TeamChatScreen extends EliteScreen {
     private MessageLayout layoutMessage(ModernFont font, ClientTeamState.Message message) {
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        float availableText = chatWidth() - ui(10.0F) - ui(FACE_SIZE) - ui(9.0F) - ui(10.0F) - ui(10.0F);
+        // Bubble inner width: chat width minus avatar, tail and padding
+        float availableText = chatWidth() - ui(FACE_SIZE) - ui(TAIL_WIDTH)
+                - ui(BUBBLE_PAD) * 2.0F - ui(2.0F);
         List<String> lines = font.splitLines(message.text(), availableText, fontSize);
         if (lines.size() > MAX_LINES_PER_MESSAGE) {
             List<String> trimmed = new ArrayList<>(lines.subList(0, MAX_LINES_PER_MESSAGE));
@@ -210,18 +217,20 @@ public class TeamChatScreen extends EliteScreen {
             trimmed.set(trimmed.size() - 1, last + "...");
             lines = trimmed;
         }
+        // Sender name and rank in parentheses inside the bubble (the
+        // name font is a little smaller than the message font)
         String rank = "(" + (message.owner() ? "Owner" : "Member") + ")";
         float nameWidth = font.width(message.name(), smallSize)
-                + ui(5.0F) + font.width(rank, smallSize);
+                + ui(4.0F) + font.width(rank, smallSize);
         float maxLineWidth = 0.0F;
         for (String line : lines) {
             maxLineWidth = Math.max(maxLineWidth, font.width(line, fontSize));
         }
         float contentWidth = Math.max(nameWidth, maxLineWidth);
         float cardWidth = Math.min(chatWidth(),
-                ui(10.0F) + ui(FACE_SIZE) + ui(9.0F) + contentWidth + ui(12.0F));
-        float cardHeight = ui(10.0F) + font.ascent(smallSize) + ui(3.0F)
-                + lines.size() * font.lineHeight(fontSize) + ui(8.0F);
+                ui(FACE_SIZE) + ui(TAIL_WIDTH) + ui(BUBBLE_PAD) + contentWidth + ui(BUBBLE_PAD));
+        float cardHeight = ui(BUBBLE_PAD) + font.lineHeight(smallSize) + ui(3.0F)
+                + lines.size() * font.lineHeight(fontSize) + ui(BUBBLE_PAD - 2.0F);
         return new MessageLayout(lines, cardWidth, cardHeight, contentWidth);
     }
 
@@ -324,9 +333,10 @@ public class TeamChatScreen extends EliteScreen {
         float top = this.panelY + ui(TOP);
         float bottom = sidebarBottom();
 
-        // Section background, always inside the section separator line
+        // Section background: lighter than the chat area, always inside
+        // the section separator line
         ModernGraphics.fillRoundRect(graphics, sidebarX, top, sidebarWidth(), bottom - top,
-                ModernTheme.RADIUS_CARD, 0x3314161B);
+                ModernTheme.RADIUS_CARD, ModernTheme.SIDEBAR_BG);
 
         float viewHeight = bottom - top;
         float contentHeight = ClientTeamState.MEMBERS.size()
@@ -397,6 +407,11 @@ public class TeamChatScreen extends EliteScreen {
         float top = this.panelY + ui(TOP);
         float bottom = chatBottom();
         float viewHeight = bottom - top;
+
+        // Chat area surface: a little darker than the members sidebar
+        ModernGraphics.fillRoundRect(graphics, chatX, top, chatWidth(), viewHeight,
+                ModernTheme.RADIUS_CARD, ModernTheme.CHAT_AREA_BG);
+
         float contentHeight = chatContentHeight(font);
         float maxScroll = Math.max(0.0F, contentHeight - viewHeight);
         if (this.followBottom) {
@@ -437,25 +452,43 @@ public class TeamChatScreen extends EliteScreen {
         if (y > this.panelY + this.panelHeight || y + layout.cardHeight() < this.panelY + ui(TOP)) {
             return;
         }
-        ModernGraphics.fillRoundRect(graphics, x, y, layout.cardWidth(), layout.cardHeight(),
-                ModernTheme.RADIUS_SMALL, ModernTheme.CARD_BG);
-
+        // Sender avatar on the left
         float faceSize = ui(FACE_SIZE);
-        float faceX = x + ui(10.0F);
-        float faceY = y + ui(9.0F);
+        float faceX = x;
+        float faceY = y + (layout.cardHeight() - faceSize) * 0.5F;
         FaceRenderer.drawFace(graphics, message.id(), message.name(), faceX, faceY,
                 faceSize, ClientTeamState.teamColor);
 
-        float textX = faceX + faceSize + ui(9.0F);
+        // The bubble: rounded panel with a small tail pointing at the face
+        float bubbleX = faceX + faceSize + ui(TAIL_WIDTH);
+        float bubbleW = layout.cardWidth() - ui(FACE_SIZE) - ui(TAIL_WIDTH);
+        float bubbleH = layout.cardHeight();
+        int bubbleColor = message.owner()
+                ? ModernButton.blend(ModernTheme.CARD_BG, ModernTheme.RANK_OWNER, 0.10F)
+                : ModernTheme.CARD_BG;
+        ModernGraphics.fillRoundRect(graphics, bubbleX, y, bubbleW, bubbleH,
+                ModernTheme.RADIUS_CARD, bubbleColor);
+        // Tail: a short thick diagonal capsule from the bubble edge
+        // toward the avatar (the message comes from this player)
+        float tailY = y + Math.min(bubbleH * 0.5F, ui(20.0F));
+        ModernGraphics.fillLine(graphics, bubbleX + ui(2.5F), tailY - ui(4.0F),
+                bubbleX - ui(TAIL_WIDTH) + ui(2.0F), tailY + ui(3.5F),
+                ui(6.5F), bubbleColor);
+
+        // Sender name with the rank in parentheses inside the bubble,
+        // top-left (a little smaller than the message font)
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        float nameWidth = font.draw(graphics, message.name(), textX,
-                faceY + font.ascent(smallSize), smallSize, ModernTheme.TEXT);
+        float textX = bubbleX + ui(BUBBLE_PAD);
+        float nameBaseline = y + ui(BUBBLE_PAD) - ui(1.0F) + font.ascent(smallSize);
+        float nameWidth = font.draw(graphics, message.name(), textX, nameBaseline,
+                smallSize, message.owner() ? ModernTheme.RANK_OWNER : ModernTheme.TEXT);
         font.draw(graphics, "(" + (message.owner() ? "Owner" : "Member") + ")",
-                textX + nameWidth + ui(5.0F), faceY + font.ascent(smallSize), smallSize,
+                textX + nameWidth + ui(4.0F), nameBaseline, smallSize,
                 message.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
 
+        // The message text under the name
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
-        float lineY = faceY + faceSize + ui(2.0F);
+        float lineY = y + ui(BUBBLE_PAD) + font.lineHeight(smallSize) + ui(3.0F);
         for (String line : layout.lines()) {
             font.draw(graphics, line, textX, lineY + font.ascent(fontSize), fontSize,
                     ModernTheme.TEXT);

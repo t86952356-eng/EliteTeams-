@@ -14,7 +14,8 @@ import org.joml.Quaternionf;
 /**
  * A compact horizontal action card for the main EliteTeams menu: a smooth
  * rounded panel with a circular icon badge on the left, a title and a
- * short description.
+ * short description. Inactive cards (active=false) are greyed out with
+ * all hover animation turned off.
  *
  * Hover animation: the card smoothly grows a little, its border turns
  * into the accent color, a soft 20% accent tint fills the card (under
@@ -58,7 +59,8 @@ public class TeamCardButton extends AbstractWidget {
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        boolean hovered = this.isHovered();
+        boolean usable = this.active;
+        boolean hovered = usable && this.isHovered();
         if (hovered && this.hoverAmount < 0.02F) {
             this.hoverStart = System.currentTimeMillis();
         }
@@ -91,31 +93,39 @@ public class TeamCardButton extends AbstractWidget {
         }
 
         // Border turns into the accent color on hover
+        int borderColor = usable
+                ? ModernButton.blend(ModernTheme.STROKE, this.accent, eased)
+                : (ModernTheme.STROKE & 0x66FFFFFF) | (ModernTheme.STROKE & 0xFF000000);
         ModernGraphics.strokeRoundRect(graphics, x + 1.0F, y + 1.0F, w - 2.0F, h - 2.0F,
-                ModernTheme.RADIUS_CARD - 1.0F, 1.2F,
-                ModernButton.blend(ModernTheme.STROKE, this.accent, eased));
+                ModernTheme.RADIUS_CARD - 1.0F, 1.2F, borderColor);
 
         // Content, scaled with the card
         ModernFont font = ModernFont.get();
         float titleSize = ModernTheme.fs(ModernTheme.FONT_SUB);
         float subtitleSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        float badgeRadius = Math.min(h * 0.28F, 17.0F * ModernTheme.scale());
-        float gap = 11.0F * ModernTheme.scale();
+        float badgeRadius = Math.min(h * 0.25F, 15.0F * ModernTheme.scale());
+        float gap = 10.0F * ModernTheme.scale();
         float iconX = x + w * 0.5F - (contentWidth(font, titleSize, subtitleSize) + badgeRadius * 2.0F
                 + gap) * 0.5F + badgeRadius;
         float badgeY = cy;
 
         int badge = ModernButton.blend((this.accent & 0xFF000000) | 0x00242730,
                 this.accent & 0x30FFFFFF | (this.accent & 0xFF000000), eased * 0.6F);
+        if (!usable) {
+            badge = 0xFF24272F;
+        }
         ModernGraphics.fillCircle(graphics, iconX, badgeY, badgeRadius, badge);
-        Icons.draw(graphics, this.icon, iconX, badgeY, badgeRadius * 1.5F, this.accent,
+        Icons.draw(graphics, this.icon, iconX, badgeY, badgeRadius * 1.5F,
+                usable ? this.accent : ModernTheme.TEXT_HINT,
                 2.0F * ModernTheme.scale());
 
         float textX = iconX + badgeRadius + gap;
         float titleBaseline = badgeY - 3.0F * ModernTheme.scale();
         float subtitleBaseline = badgeY + subtitleSize + 6.0F * ModernTheme.scale();
-        font.draw(graphics, this.title, textX, titleBaseline, titleSize, ModernTheme.TEXT);
-        font.draw(graphics, this.subtitle, textX, subtitleBaseline, subtitleSize, ModernTheme.TEXT_DIM);
+        font.draw(graphics, this.title, textX, titleBaseline, titleSize,
+                usable ? ModernTheme.TEXT : ModernTheme.TEXT_DIM);
+        font.draw(graphics, this.subtitle, textX, subtitleBaseline, subtitleSize,
+                usable ? ModernTheme.TEXT_DIM : ModernTheme.TEXT_HINT);
     }
 
     private float contentWidth(ModernFont font, float titleSize, float subtitleSize) {

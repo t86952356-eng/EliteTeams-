@@ -1,99 +1,187 @@
 package com.elitaha.eliteteams.client.gui;
 
+import com.elitaha.eliteteams.client.modern.Icons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
+import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
 import com.elitaha.eliteteams.client.widget.ModernButton;
 import com.elitaha.eliteteams.network.TeamActionPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.UUID;
 
 /**
- * The leave-team confirmation dialog. The warning depends on the
- * situation: the owner with other members is told who receives the
- * ownership (the most active member), the last member is told the team
- * will be deleted, and regular members get a simple confirm.
+ * The leave-team confirmation: a small warning dialog floating above the
+ * still-visible team chat screen (the chat is dimmed behind it). It
+ * smoothly scales and fades in when opened, and animates out again
+ * before returning to the chat - or, when confirmed, before the leave
+ * action is sent.
+ *
+ * The warning depends on the situation: the owner with other members is
+ * told who receives the ownership (the most active member), the last
+ * member is told the team will be deleted, and regular members get a
+ * simple confirm.
  */
 public class ConfirmLeaveScreen extends EliteScreen {
-    private static final int WIDTH = 420;
-    private static final int HEIGHT = 240;
+    private static final int WIDTH = 340;
+    private static final int HEIGHT = 180;
 
-    public ConfirmLeaveScreen() {
+    private final TeamChatScreen parent;
+    private float openAmount;
+    private boolean closing;
+    private boolean finished;
+    private boolean leaveAfterClose;
+
+    public ConfirmLeaveScreen(TeamChatScreen parent) {
         super(Component.literal("Leave Team"), WIDTH, HEIGHT);
+        this.parent = parent;
+        this.openAmount = 0.0F;
     }
 
     @Override
     protected void layout() {
-        int x = this.panelX;
-        int y = this.panelY;
-        float buttonWidth = ui(160.0F);
-        float buttonY = y + this.panelHeight - ui(24.0F) - ui(30.0F);
-        float totalWidth = buttonWidth * 2.0F + ui(12.0F);
-        float left = x + (this.panelWidth - totalWidth) * 0.5F;
+        float y = this.panelY;
+        float buttonWidth = ui(130.0F);
+        float gap = ui(12.0F);
+        float totalWidth = buttonWidth * 2.0F + gap;
+        float left = this.panelX + (this.panelWidth - totalWidth) * 0.5F;
+        float buttonY = y + this.panelHeight - ui(24.0F) - ui(28.0F);
 
         this.addRenderableWidget(new ModernButton(
-                Math.round(left), Math.round(buttonY), Math.round(buttonWidth), Math.round(ui(30.0F)),
-                Component.literal("Leave"), button -> leaveNow())
+                Math.round(left), Math.round(buttonY), Math.round(buttonWidth), Math.round(ui(28.0F)),
+                Component.literal("Leave"), button -> close(true))
                 .colors(ModernTheme.RED, ModernTheme.RED_HOVER, ModernTheme.RED)
                 .textColor(0xFFFFFFFF)
-                .icon(com.elitaha.eliteteams.client.modern.Icons.Type.EXIT));
+                .icon(Icons.Type.EXIT));
         this.addRenderableWidget(new ModernButton(
-                Math.round(left + buttonWidth + ui(12.0F)), Math.round(buttonY),
-                Math.round(buttonWidth), Math.round(ui(30.0F)),
-                Component.literal("Cancel"), button -> goBack())
-                .icon(com.elitaha.eliteteams.client.modern.Icons.Type.ARROW_LEFT));
+                Math.round(left + buttonWidth + gap), Math.round(buttonY),
+                Math.round(buttonWidth), Math.round(ui(28.0F)),
+                Component.literal("Cancel"), button -> close(false))
+                .icon(Icons.Type.ARROW_LEFT));
     }
 
-    private void leaveNow() {
-        PacketDistributor.sendToServer(TeamActionPayload.leave());
+    /**
+     * Animates the dialog out first; the screen only switches (and the
+     * leave action is only sent) after the animation finished.
+     */
+    private void close(boolean leave) {
+        this.closing = true;
+        this.leaveAfterClose = leave;
     }
 
-    private void goBack() {
+    private void finishClose() {
+        if (this.finished) {
+            return;
+        }
+        this.finished = true;
+        if (this.leaveAfterClose) {
+            PacketDistributor.sendToServer(TeamActionPayload.leave());
+        }
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new TeamChatScreen());
+            this.minecraft.setScreen(this.parent);
         }
     }
 
     @Override
+    public void onClose() {
+        // Esc fades the dialog out instead of closing the whole UI
+        close(false);
+    }
+
+    @Override
+    public void tick() {
+        // Switch screens only after the fade-out animation finished
+        if (this.closing && !this.finished && this.openAmount < 0.03F) {
+            finishClose();
+        }
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        this.openAmount = Mth.lerp(0.25F, this.openAmount, this.closing ? 0.0F : 1.0F);
+        float alpha = easeOut(Mth.clamp(this.openAmount, 0.0F, 1.0F));
+
+        // The team chat stays visible behind the dim
+        if (this.parent != null) {
+            this.parent.render(graphics, mouseX, mouseY, partialTick);
+        }
+        int dimAlpha = Math.round(0x66 * alpha) & 0xFF;
+        if (dimAlpha > 1) {
+            graphics.fill(0, 0, this.width, this.height, dimAlpha << 24);
+        }
+        if (alpha < 0.02F) {
+            return;
+        }
+
+        // The small warning panel: scales in from a slightly smaller size
+        float cx = this.width * 0.5F;
+        float cy = this.height * 0.5F;
+        float scale = 0.94F + 0.06F * alpha;
+        graphics.pose().pushPose();
+        graphics.pose().translate(cx, cy, 0.0F);
+        graphics.pose().scale(scale, scale, 1.0F);
+        graphics.pose().translate(-cx, -cy, 0.0F);
+
+        ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
+                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
+                fade(ModernTheme.PANEL_BG, alpha));
+        ModernGraphics.strokeRoundRect(graphics, this.panelX + 1.0F, this.panelY + 1.0F,
+                this.panelWidth - 2.0F, this.panelHeight - 2.0F,
+                ModernTheme.RADIUS_PANEL - 1.0F, 1.5F, fade(ModernTheme.STROKE, alpha));
+
+        renderContent(graphics, mouseX, mouseY, partialTick);
+        renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
+        graphics.pose().popPose();
+    }
+
+    @Override
     protected void renderContent(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        drawTitle(graphics, "Leave Team", null);
+        float alpha = easeOut(Mth.clamp(this.openAmount, 0.0F, 1.0F));
         ModernFont font = ModernFont.get();
         float centerX = this.panelX + this.panelWidth * 0.5F;
+        float titleSize = ModernTheme.fs(ModernTheme.FONT_TITLE);
+        float textSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
+        float subSize = ModernTheme.fs(ModernTheme.FONT_SUB);
+
+        font.drawCentered(graphics, "Leave Team", centerX, this.panelY + ui(26.0F),
+                titleSize, fade(ModernTheme.TEXT, alpha));
 
         String teamName = ClientTeamState.teamName;
         if (ClientTeamState.isOwner) {
             if (ClientTeamState.MEMBERS.size() > 1) {
                 String heir = findMostActiveMember();
                 font.drawCentered(graphics, "You are the owner of \"" + teamName + "\".",
-                        centerX, this.panelY + ui(72.0F),
-                        ModernTheme.fs(ModernTheme.FONT_TEXT), ModernTheme.TEXT);
-                font.drawCentered(graphics, "If you leave, ownership will be",
-                        centerX, this.panelY + ui(92.0F),
-                        ModernTheme.fs(ModernTheme.FONT_TEXT), ModernTheme.TEXT);
-                font.drawCentered(graphics, "transferred to " + heir + ".",
-                        centerX, this.panelY + ui(112.0F),
-                        ModernTheme.fs(ModernTheme.FONT_SUB), ModernTheme.RANK_OWNER);
+                        centerX, this.panelY + ui(58.0F), textSize, fade(ModernTheme.TEXT, alpha));
+                font.drawCentered(graphics, "If you leave, ownership goes to",
+                        centerX, this.panelY + ui(76.0F), textSize, fade(ModernTheme.TEXT_DIM, alpha));
+                font.drawCentered(graphics, heir + ".",
+                        centerX, this.panelY + ui(94.0F), subSize, fade(ModernTheme.RANK_OWNER, alpha));
             } else {
-                font.drawCentered(graphics, "You are the last member of \"" + teamName + "\".",
-                        centerX, this.panelY + ui(72.0F),
-                        ModernTheme.fs(ModernTheme.FONT_TEXT), ModernTheme.TEXT);
-                font.drawCentered(graphics, "If you leave, the team will be",
-                        centerX, this.panelY + ui(92.0F),
-                        ModernTheme.fs(ModernTheme.FONT_TEXT), ModernTheme.TEXT);
-                font.drawCentered(graphics, "deleted permanently.",
-                        centerX, this.panelY + ui(112.0F),
-                        ModernTheme.fs(ModernTheme.FONT_SUB), ModernTheme.RED);
+                font.drawCentered(graphics, "You are the last member of",
+                        centerX, this.panelY + ui(58.0F), textSize, fade(ModernTheme.TEXT, alpha));
+                font.drawCentered(graphics, "\"" + teamName + "\".",
+                        centerX, this.panelY + ui(74.0F), subSize, fade(ModernTheme.TEXT_DIM, alpha));
+                font.drawCentered(graphics, "Leaving deletes it permanently.",
+                        centerX, this.panelY + ui(94.0F), subSize, fade(ModernTheme.RED, alpha));
             }
         } else {
             font.drawCentered(graphics, "Are you sure you want to leave",
-                    centerX, this.panelY + ui(80.0F),
-                    ModernTheme.fs(ModernTheme.FONT_TEXT), ModernTheme.TEXT);
+                    centerX, this.panelY + ui(62.0F), textSize, fade(ModernTheme.TEXT, alpha));
             font.drawCentered(graphics, "\"" + teamName + "\"?",
-                    centerX, this.panelY + ui(100.0F),
-                    ModernTheme.fs(ModernTheme.FONT_SUB), ModernTheme.TEXT_DIM);
+                    centerX, this.panelY + ui(80.0F), subSize, fade(ModernTheme.TEXT_DIM, alpha));
         }
+    }
+
+    private static int fade(int color, float alpha) {
+        int target = Math.round(alpha * 255.0F) & 0xFF;
+        return (target << 24) | (color & 0x00FFFFFF);
+    }
+
+    private static float easeOut(float t) {
+        return 1.0F - (1.0F - t) * (1.0F - t);
     }
 
     /**

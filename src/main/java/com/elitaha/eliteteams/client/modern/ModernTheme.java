@@ -58,6 +58,10 @@ public final class ModernTheme {
     public static final int ACCENT_ORANGE = 0xFFF97316;
     public static final int ACCENT_SKY = 0xFF38BDF8;
 
+    // Section surfaces (the members sidebar sits lighter than the chat area)
+    public static final int SIDEBAR_BG = 0xCC333B49;
+    public static final int CHAT_AREA_BG = 0x33101319;
+
     // Strokes and effects
     public static final int STROKE = 0x38FFFFFF;
     public static final int STROKE_FOCUS = 0x80F5A623;

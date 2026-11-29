@@ -85,7 +85,8 @@ public class TeamActions {
                             candidate.isRequestsLocked()));
                 }
             }
-            return new TeamDataPayload(openScreen, status == null ? "" : status, maxMembers(), false,
+            return new TeamDataPayload(openScreen, status == null ? "" : status, maxMembers(),
+                    EliteTeamsConfig.allowTeamCreation(), false,
                     selfPlaytime, selfJumps, "", 0, false, false, false, false,
                     List.of(), List.of(), List.of(), entries);
         }
@@ -120,7 +121,8 @@ public class TeamActions {
                 requests.add(new TeamDataPayload.RequestEntry(request.name(), request.id()));
             }
         }
-        return new TeamDataPayload(openScreen, status == null ? "" : status, maxMembers(), true,
+        return new TeamDataPayload(openScreen, status == null ? "" : status, maxMembers(),
+                EliteTeamsConfig.allowTeamCreation(), true,
                 selfPlaytime, selfJumps,
                 team.getName(),
                 TeamColors.color(team.getColorIndex()),
@@ -142,6 +144,13 @@ public class TeamActions {
     }
 
     public static void sendSnapshot(ServerPlayer player, String status, int openScreen) {
+        PlayerStatsManager stats = EliteTeams.getPlayerStats();
+        if (stats != null) {
+            // Fold the live sessions into the stored totals and persist
+            // them, so opening any menu always checkpoints everyone's
+            // lifetime playtime and jumps to disk.
+            stats.save();
+        }
         PacketDistributor.sendToPlayer(player, buildSnapshot(player, status, openScreen));
     }
 
@@ -203,6 +212,15 @@ public class TeamActions {
                                     boolean disablePvp, boolean lockRequests, boolean fromGui) {
         TeamManager manager = EliteTeams.getTeamManager();
         if (manager == null) {
+            return;
+        }
+        if (!EliteTeamsConfig.allowTeamCreation()) {
+            if (fromGui) {
+                sendSnapshot(player, "Team creation is disabled on this server.",
+                        TeamDataPayload.OPEN_MAIN);
+            } else {
+                player.sendSystemMessage(prefix("Team creation is disabled on this server."));
+            }
             return;
         }
         String name = rawName == null ? "" : rawName.trim();

@@ -31,6 +31,7 @@ public class CreateTeamScreen extends EliteScreen {
     private boolean openTeam = false;
     private boolean disablePvp = true;
     private boolean lockRequests = false;
+    private ColorNameOption colorOption;
 
     public CreateTeamScreen() {
         super(Component.literal("Create Team"), WIDTH, HEIGHT);
@@ -96,14 +97,41 @@ public class CreateTeamScreen extends EliteScreen {
                 .icon(Icons.Type.ARROW_LEFT));
 
         // 5. ColorName picker - added last so its dropdown renders above
-        // the rows below it and eats their clicks while open.
-        ColorNameOption colorOption = new ColorNameOption(
+        // the rows below it while open.
+        this.colorOption = new ColorNameOption(
                 Math.round(fieldX), Math.round(y + ui(118.0F)),
                 Math.round(fieldWidth), Math.round(ui(30.0F)),
                 this.selectedColor, selected -> {
                     this.selectedColor = selected;
                 });
-        this.addRenderableWidget(colorOption);
+        this.addRenderableWidget(this.colorOption);
+    }
+
+    /**
+     * While the color dropdown is open it swallows every click: a click
+     * on the dropdown picks a color (or closes it), any other click only
+     * closes it. No widget behind the dropdown can be activated.
+     */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (this.colorOption != null && this.colorOption.isOpen()) {
+            if (this.colorOption.isMouseOver(mouseX, mouseY)) {
+                this.colorOption.mouseClicked(mouseX, mouseY, button);
+            } else {
+                this.colorOption.setOpen(false);
+            }
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.colorOption != null && this.colorOption.isOpen()) {
+            this.colorOption.setOpen(false);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private void attemptCreate() {

@@ -100,6 +100,15 @@ public abstract class EliteScreen extends Screen {
         this.rebuild();
     }
 
+    /**
+     * Renders only the widget layer (buttons, edit boxes). Screens that
+     * fully control their own frame animation call this instead of the
+     * regular render pipeline.
+     */
+    protected void renderWidgetsLayer(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, this.width, this.height, ModernTheme.DIM_OVERLAY);
@@ -111,7 +120,7 @@ public abstract class EliteScreen extends Screen {
                     ModernTheme.RADIUS_PANEL - 1.0F, 1.5F, ModernTheme.STROKE);
         }
         renderContent(graphics, mouseX, mouseY, partialTick);
-        super.render(graphics, mouseX, mouseY, partialTick);
+        renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
         renderStatus(graphics);
     }
 
