@@ -144,12 +144,14 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
         do {
             currentByte = buffer.readByte();
             value |= (currentByte & 127) << position;
+            if ((currentByte & 128) == 0) {
+                return value;
+            }
             position += 7;
-            if (position >= 32) {
+            if (position >= 35) {
                 throw new RuntimeException("VarInt too big");
             }
-        } while ((currentByte & 128) != 0);
-        return value;
+        } while (true);
     }
 
     static void writeUuid(ByteBuf buffer, UUID uuid) {
@@ -179,12 +181,14 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
         do {
             currentByte = buffer.readByte();
             value |= (long) (currentByte & 127) << position;
+            if ((currentByte & 128) == 0) {
+                return value;
+            }
             position += 7;
-            if (position >= 64) {
+            if (position >= 70) {
                 throw new RuntimeException("VarLong too big");
             }
-        } while ((currentByte & 128) != 0);
-        return value;
+        } while (true);
     }
 
     @Override

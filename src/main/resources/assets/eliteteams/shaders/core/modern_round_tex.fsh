@@ -27,7 +27,9 @@ void main() {
 
     float a = 1.0 - aastep(v);
 
-    vec2 t = clamp((f_Position - InnerRect.xy) / (InnerRect.zw - InnerRect.xy), 0.0, 1.0);
+    vec2 shapeMin = InnerRect.xy - Radius;
+    vec2 shapeMax = InnerRect.zw + Radius;
+    vec2 t = clamp((f_Position - shapeMin) / (shapeMax - shapeMin), 0.0, 1.0);
     vec2 uv = mix(UVMin.xy, UVMax.xy, t);
 
     vec4 texColor = texture(Sampler0, uv);

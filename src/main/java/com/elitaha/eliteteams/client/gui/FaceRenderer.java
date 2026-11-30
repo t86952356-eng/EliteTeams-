@@ -11,20 +11,22 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.UUID;
 
 /**
- * Draws a player's skin face as a framed square.
+ * Draws a player's skin face as a framed rounded square.
  *
  * The face region (8,8)-(16,16) plus the hat overlay (40,8)-(48,16) of
- * the 64x64 skin texture is drawn with the vanilla texture blit - the
- * exact same way the vanilla player list renders heads - so the
- * orientation and pixels are always correct. A smooth rounded frame
- * border is drawn around the face on top.
+ * the 64x64 skin texture is drawn edge-to-edge through the round-tex
+ * shader: the face covers the whole frame square with no gaps, the
+ * smooth linear upscale keeps the modern look, and the shader discards
+ * every pixel outside the rounded shape so no corner ever crosses the
+ * frame border drawn on top. The skin texture V axis runs opposite to
+ * the screen Y axis inside the shader, so the V range is flipped.
  */
 public final class FaceRenderer {
     private FaceRenderer() {
     }
 
     /**
-     * Draws the framed square face with the standard neutral frame color.
+     * Draws the framed rounded face with the standard neutral frame color.
      */
     public static void drawFace(GuiGraphics graphics, UUID playerId, String name,
                                 float x, float y, float size, int fallbackColor) {
@@ -32,35 +34,44 @@ public final class FaceRenderer {
     }
 
     /**
-     * Draws the framed square face of the given player, or a colored
+     * Draws the framed rounded face of the given player, or a colored
      * placeholder with the initial when the skin is not available. The
-     * face pixels are inset so they always stay inside the rounded
-     * frame, and the frame thickness follows the dynamic UI scale. The
-     * frame is drawn in the given color (for example the member's rank
-     * color in the team list).
+     * face is enlarged to fill the entire frame (no inset, no empty
+     * gaps), the rounded-rect shader clip hides every corner that would
+     * otherwise stick out of the rounded frame, and the frame border is
+     * drawn in the given color (for example the member's rank color in
+     * the team list) on top of the face edge.
      */
     public static void drawFace(GuiGraphics graphics, UUID playerId, String name,
                                 float x, float y, float size, int fallbackColor, int frameColor) {
         float scale = ModernTheme.scale();
         float radius = Math.min(size * 0.22F, ModernTheme.RADIUS_SMALL);
         float border = Math.max(0.75F, 1.0F * scale);
-        float inset = Math.max(1.0F, 0.32F * radius + 0.60F * border);
         PlayerInfo info = Minecraft.getInstance().getConnection() != null
                 ? Minecraft.getInstance().getConnection().getPlayerInfo(playerId)
                 : null;
         if (info != null) {
             ResourceLocation skin = info.getSkin().texture();
-            int px = Math.round(x + inset);
-            int py = Math.round(y + inset);
-            int ps = Math.max(1, Math.round(size - inset * 2.0F));
-            // Face layer + hat overlay, drawn upright exactly like the
-            // vanilla player-list heads, inset so no pixel crosses the
-            // rounded frame corners.
-            graphics.blit(skin, px, py, ps, ps, 8.0F, 8.0F, 8, 8, 64, 64);
-            graphics.blit(skin, px, py, ps, ps, 40.0F, 8.0F, 8, 8, 64, 64);
+            // Face layer + hat overlay, both mapped onto the full frame
+            // square: the round-tex shader clips them to the rounded
+            // shape, so the enlarged face never leaves the frame and its
+            // corners are hidden completely under the rounded clip. The
+            // skin texture V axis runs opposite to the screen Y axis
+            // inside the modern texture shader, so the V range is
+            // flipped: the top of the drawn face samples V = 16/64 and
+            // the bottom samples V = 8/64.
+            ModernGraphics.drawTexRoundRect(graphics, skin, x, y, size, size, radius,
+                    8.0F / 64.0F, 16.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F,
+                    0xFFFFFFFF, true);
+            ModernGraphics.drawTexRoundRect(graphics, skin, x, y, size, size, radius,
+                    40.0F / 64.0F, 16.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F,
+                    0xFFFFFFFF, true);
+            // Hand the skin texture back its default crisp filtering so
+            // the rest of the game (player list, player models) renders
+            // exactly like vanilla.
+            ModernGraphics.resetTextureFilter(skin);
         } else {
-            ModernGraphics.fillRoundRect(graphics, x + inset, y + inset,
-                    size - inset * 2.0F, size - inset * 2.0F, radius,
+            ModernGraphics.fillRoundRect(graphics, x, y, size, size, radius,
                     (fallbackColor & 0x33FFFFFF) | (fallbackColor & 0xFF000000));
             ModernFont font = ModernFont.get();
             String initial = name == null || name.isEmpty() ? "?"
@@ -70,7 +81,7 @@ public final class FaceRenderer {
                     y + size * 0.5F + font.ascent(ModernTheme.fs(ModernTheme.FONT_SMALL)) * 0.5F,
                     ModernTheme.fs(ModernTheme.FONT_SMALL), 0xFFF2F3F5);
         }
-        // Frame border hugging the face, drawn on top with a thickness
+        // Frame border on top of the face edge, drawn with a thickness
         // tied to the dynamic UI scale
         ModernGraphics.strokeRoundRect(graphics, x, y, size, size, radius,
                 border, frameColor);

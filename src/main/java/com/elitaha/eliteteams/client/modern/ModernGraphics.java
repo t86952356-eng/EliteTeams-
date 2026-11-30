@@ -188,6 +188,17 @@ public final class ModernGraphics {
     }
 
     /**
+     * Restores the default crisp filtering on a texture after a linear
+     * filtered draw, so every other UI (and the player model itself)
+     * keeps rendering exactly like vanilla.
+     */
+    public static void resetTextureFilter(ResourceLocation texture) {
+        RenderSystem.setShaderTexture(0, texture);
+        RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+        RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+    }
+
+    /**
      * Fills a chat bubble body with its tail as one continuous shape:
      * the union SDF of the rounded rectangle and the curved tail wedge
      * is evaluated in a single draw call, so the tail grows seamlessly
