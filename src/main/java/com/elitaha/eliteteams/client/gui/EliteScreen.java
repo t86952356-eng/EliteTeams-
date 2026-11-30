@@ -61,12 +61,23 @@ public abstract class EliteScreen extends Screen {
         float fit = Math.min(
                 (this.width * 0.96F) / designWidth,
                 (this.height * 0.94F) / designHeight);
-        this.uiScale = Mth.clamp(fit, 0.40F, 1.35F);
-        this.panelWidth = Math.round(designWidth * this.uiScale);
-        this.panelHeight = Math.round(designHeight * this.uiScale);
+        applyScale(Mth.clamp(fit, 0.40F, 1.35F));
+    }
+
+    /**
+     * Applies an explicit UI scale, recomputes the panel geometry and
+     * rebuilds the layout. Floating dialogs pass the scale of the screen
+     * behind them so they keep the exact same proportion at every window
+     * size.
+     */
+    protected void applyScale(float scale) {
+        this.uiScale = scale;
+        this.panelWidth = Math.round(designWidth * scale);
+        this.panelHeight = Math.round(designHeight * scale);
         this.panelX = (this.width - this.panelWidth) / 2;
         this.panelY = (this.height - this.panelHeight) / 2;
-        ModernTheme.setScale(this.uiScale);
+        ModernTheme.setScale(scale);
+        this.clearWidgets();
         layout();
     }
 
@@ -115,9 +126,12 @@ public abstract class EliteScreen extends Screen {
         if (!this.panelless) {
             ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
                     this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL, ModernTheme.PANEL_BG);
-            ModernGraphics.strokeRoundRect(graphics, this.panelX + 1.0F, this.panelY + 1.0F,
-                    this.panelWidth - 2.0F, this.panelHeight - 2.0F,
-                    ModernTheme.RADIUS_PANEL - 1.0F, 1.5F, ModernTheme.STROKE);
+            // The border thickness follows the dynamic UI scale, so its
+            // weight relative to the panel stays identical at every
+            // window size (never thick on one size, faint on another).
+            ModernGraphics.strokeRoundRect(graphics, this.panelX + ui(1.0F), this.panelY + ui(1.0F),
+                    this.panelWidth - ui(2.0F), this.panelHeight - ui(2.0F),
+                    ModernTheme.RADIUS_PANEL - 1.0F, ui(1.5F), ModernTheme.STROKE);
         }
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);

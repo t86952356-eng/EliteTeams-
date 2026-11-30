@@ -50,13 +50,15 @@ public class TeamActions {
                     payload.b2(), payload.b3(), true);
             case TeamActionPayload.ACTION_JOIN_PUBLIC -> joinPublicTeam(player, payload.s1());
             case TeamActionPayload.ACTION_REQUEST -> requestJoin(player, payload.s1());
-            case TeamActionPayload.ACTION_CHAT -> chat(player, payload.s1());
+            case TeamActionPayload.ACTION_CHAT -> chat(player, payload.s1(), payload.s2());
             case TeamActionPayload.ACTION_ACCEPT -> acceptRequest(player, payload.s1());
             case TeamActionPayload.ACTION_REJECT -> rejectRequest(player, payload.s1());
             case TeamActionPayload.ACTION_LEAVE -> leave(player);
             case TeamActionPayload.ACTION_UPDATE -> updateTeam(player, payload.s1(), payload.i1(), payload.b1(),
                     payload.b2(), payload.b3());
             case TeamActionPayload.ACTION_INVITE -> inviteByUuid(player, payload.s1());
+            case TeamActionPayload.ACTION_KICK -> kickMember(player, payload.s1());
+            case TeamActionPayload.ACTION_MUTE -> muteMember(player, payload.s1(), payload.b1());
             default -> {
             }
         }
@@ -109,10 +111,16 @@ public class TeamActions {
         if (messageStore != null) {
             for (TeamMessages.StoredMessage message : messageStore.getMessages(team.getId())) {
                 messages.add(new TeamDataPayload.ChatEntry(
+                        message.id(),
                         message.senderName(),
                         message.senderId(),
                         message.owner(),
-                        message.text()));
+                        message.text(),
+                        message.system(),
+                        message.levelIndex(),
+                        message.replyToId(),
+                        message.replyToName(),
+                        message.replyPreview()));
             }
         }
         List<TeamDataPayload.RequestEntry> requests = new ArrayList<>();
@@ -139,8 +147,10 @@ public class TeamActions {
                 memberId,
                 team.isOwner(memberId),
                 findPlayer(memberId) != null,
+                team.isMuted(memberId),
                 stats == null ? 0L : stats.getPlaytimeMillis(memberId),
-                stats == null ? 0L : stats.getJumps(memberId));
+                stats == null ? 0L : stats.getJumps(memberId),
+                team.getMessageCount(memberId));
     }
 
     public static void sendSnapshot(ServerPlayer player, String status, int openScreen) {
@@ -289,6 +299,7 @@ public class TeamActions {
             return;
         }
         manager.addMember(team, player.getUUID(), player.getGameProfile().getName());
+        addSystemMessage(team, player.getGameProfile().getName() + " joined the team!", -1, false);
         broadcastTeamSnapshot(team, player.getUUID(),
                 "You joined \"" + team.getName() + "\"!", TeamDataPayload.OPEN_CHAT);
     }
@@ -314,6 +325,7 @@ public class TeamActions {
                 return;
             }
             manager.addMember(team, player.getUUID(), player.getGameProfile().getName());
+            addSystemMessage(team, player.getGameProfile().getName() + " joined the team!", -1, false);
             broadcastTeamSnapshot(team, player.getUUID(),
                     "You joined \"" + team.getName() + "\"!", TeamDataPayload.OPEN_CHAT);
             return;
@@ -381,6 +393,7 @@ public class TeamActions {
         }
         team.removeJoinRequest(requesterId);
         manager.addMember(team, requesterId, requester.getGameProfile().getName());
+        addSystemMessage(team, requester.getGameProfile().getName() + " joined the team!", -1, false);
         broadcastTeamSnapshot(team, player.getUUID(),
                 requester.getGameProfile().getName() + " joined the team!",
                 TeamDataPayload.OPEN_NONE);
@@ -401,10 +414,53 @@ public class TeamActions {
         broadcastTeamSnapshot(team, player.getUUID(), "Request rejected.", TeamDataPayload.OPEN_NONE);
     }
 
-    public static void chat(ServerPlayer player, String rawMessage) {
+    /**
+     * Stores a system announcement (join / leave / kick / online / level
+     * unlock) in the team history. The next snapshot every member
+     * receives reloads the history from the store, so no separate live
+     * broadcast is needed when a snapshot follows anyway. When
+     * broadcastLive is true (no snapshot follows, like the level unlock
+     * right after a chat message) the message is also pushed live to
+     * every online member. Returns the new message id.
+     */
+    public static long addSystemMessage(Team team, String text, int levelIndex, boolean broadcastLive) {
+        TeamMessages messageStore = EliteTeams.getTeamMessages();
+        long id = 0L;
+        if (messageStore != null) {
+            id = messageStore.addSystem(team.getId(), text, levelIndex);
+            messageStore.save();
+        }
+        if (broadcastLive) {
+            TeamChatPayload announcement = new TeamChatPayload(
+                    id, "System", team.getId(), false, text, true, levelIndex, 0L, "", "");
+            broadcast(team, announcement);
+        }
+        return id;
+    }
+
+    private static void broadcast(Team team, TeamChatPayload payload) {
+        for (UUID memberId : team.getMembers()) {
+            ServerPlayer member = findPlayer(memberId);
+            if (member != null) {
+                PacketDistributor.sendToPlayer(member, payload);
+            }
+        }
+    }
+
+    /**
+     * A member chat message. Muted members cannot write. The optional
+     * reply target (its numeric id) is resolved against the stored
+     * history, and the sender's milestone unlocks are announced by the
+     * system in the same conversation.
+     */
+    public static void chat(ServerPlayer player, String rawMessage, String replyToIdText) {
         TeamManager manager = EliteTeams.getTeamManager();
         Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
         if (team == null) {
+            return;
+        }
+        if (team.isMuted(player.getUUID())) {
+            sendSnapshot(player, "You are muted in this team.", TeamDataPayload.OPEN_NONE);
             return;
         }
         String message = rawMessage == null ? "" : rawMessage.trim();
@@ -414,24 +470,133 @@ public class TeamActions {
         if (message.length() > MAX_MESSAGE_LENGTH) {
             message = message.substring(0, MAX_MESSAGE_LENGTH);
         }
+        // Resolve the reply target: the first one or two words of the
+        // answered message become the little preview above the bubble.
+        long replyToId = 0L;
+        String replyToName = "";
+        String replyPreview = "";
         TeamMessages messageStore = EliteTeams.getTeamMessages();
+        if (replyToIdText != null && !replyToIdText.isEmpty() && messageStore != null) {
+            long parsed = parseLong(replyToIdText);
+            if (parsed > 0L) {
+                TeamMessages.StoredMessage target = messageStore.find(team.getId(), parsed);
+                if (target != null && !target.system()) {
+                    replyToId = parsed;
+                    replyToName = target.senderName();
+                    replyPreview = TeamMessages.replyPreview(target.text());
+                }
+            }
+        }
         boolean owner = team.isOwner(player.getUUID());
+        long messageId = 0L;
         if (messageStore != null) {
-            messageStore.add(team.getId(), player.getUUID(),
-                    player.getGameProfile().getName(), owner, message);
+            messageId = messageStore.add(team.getId(), player.getUUID(),
+                    player.getGameProfile().getName(), owner, message,
+                    replyToId, replyToName, replyPreview);
             messageStore.save();
         }
+        // The player's message counter in this team is persisted with the
+        // team itself and survives leaving the world, the server, and even
+        // leaving and rejoining this team.
+        team.incrementMessageCount(player.getUUID());
+        manager.save();
         TeamChatPayload broadcast = new TeamChatPayload(
+                messageId,
                 player.getGameProfile().getName(),
                 player.getUUID(),
                 owner,
-                message);
-        for (UUID memberId : team.getMembers()) {
-            ServerPlayer member = findPlayer(memberId);
-            if (member != null) {
-                PacketDistributor.sendToPlayer(member, broadcast);
+                message,
+                false,
+                -1,
+                replyToId,
+                replyToName,
+                replyPreview);
+        broadcast(team, broadcast);
+
+        // Level unlock: the system congratulates the member inside the
+        // conversation, and the member also gets a direct notification.
+        MessageLevels.Level level = MessageLevels.milestoneAt(team.getMessageCount(player.getUUID()));
+        if (level != null) {
+            addSystemMessage(team, player.getGameProfile().getName() + " reached "
+                    + level.threshold() + " messages", levelIndex(level), true);
+            player.sendSystemMessage(prefix("You reached " + level.threshold()
+                    + " messages and unlocked the " + level.name() + " level!"));
+        }
+    }
+
+    private static int levelIndex(MessageLevels.Level level) {
+        for (int i = 0; i < MessageLevels.LEVELS.length; i++) {
+            if (MessageLevels.LEVELS[i] == level) {
+                return i;
             }
         }
+        return -1;
+    }
+
+    private static long parseLong(String text) {
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException exception) {
+            return 0L;
+        }
+    }
+
+    /**
+     * Kicks a member (owner only, never the owner themselves). The team
+     * chat announces who was kicked and by whom, and the kicked player
+     * returns to the main menu.
+     */
+    public static void kickMember(ServerPlayer player, String targetUuidText) {
+        TeamManager manager = EliteTeams.getTeamManager();
+        Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
+        if (team == null || !team.isOwner(player.getUUID())) {
+            return;
+        }
+        UUID targetId = parseUuid(targetUuidText);
+        if (targetId == null || !team.isMember(targetId) || targetId.equals(player.getUUID())) {
+            return;
+        }
+        String targetName = team.getMemberName(targetId);
+        manager.removeMember(team, targetId);
+        addSystemMessage(team, targetName + " was kicked from the team by "
+                + player.getGameProfile().getName(), -1, false);
+        ServerPlayer target = findPlayer(targetId);
+        if (target != null) {
+            target.sendSystemMessage(prefix("You were kicked from team \"" + team.getName()
+                    + "\" by " + player.getGameProfile().getName() + "."));
+            sendSnapshot(target, "You were kicked from \"" + team.getName() + "\".",
+                    TeamDataPayload.OPEN_MAIN);
+        }
+        broadcastTeamSnapshot(team, player.getUUID(), targetName + " was kicked.",
+                TeamDataPayload.OPEN_NONE);
+    }
+
+    /**
+     * Mutes or unmutes a member (owner only, never the owner
+     * themselves). Muted members cannot send team chat messages until
+     * they are unmuted; the conversation announces the change.
+     */
+    public static void muteMember(ServerPlayer player, String targetUuidText, boolean mute) {
+        TeamManager manager = EliteTeams.getTeamManager();
+        Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
+        if (team == null || !team.isOwner(player.getUUID())) {
+            return;
+        }
+        UUID targetId = parseUuid(targetUuidText);
+        if (targetId == null || !team.isMember(targetId) || targetId.equals(player.getUUID())) {
+            return;
+        }
+        team.setMuted(targetId, mute);
+        manager.save();
+        String targetName = team.getMemberName(targetId);
+        addSystemMessage(team, targetName + (mute ? " was muted by " : " was unmuted by ")
+                + player.getGameProfile().getName(), -1, false);
+        ServerPlayer target = findPlayer(targetId);
+        if (target != null && mute) {
+            target.sendSystemMessage(prefix("You were muted in team \"" + team.getName() + "\"."));
+        }
+        broadcastTeamSnapshot(team, player.getUUID(), targetName + (mute ? " is now muted." : " can talk again."),
+                TeamDataPayload.OPEN_NONE);
     }
 
     /**
@@ -468,6 +633,7 @@ public class TeamActions {
             if (heirId != null) {
                 manager.transferOwnership(team, heirId);
             }
+            addSystemMessage(team, player.getGameProfile().getName() + " left the team.", -1, false);
             sendSnapshot(player, "You left \"" + teamName + "\". Ownership was transferred to "
                     + heirName + ".", TeamDataPayload.OPEN_MAIN);
             for (UUID memberId : team.getMembers()) {
@@ -500,6 +666,7 @@ public class TeamActions {
             return;
         }
         manager.removeMember(team, player.getUUID());
+        addSystemMessage(team, player.getGameProfile().getName() + " left the team.", -1, false);
         sendSnapshot(player, "You left team \"" + teamName + "\".", TeamDataPayload.OPEN_MAIN);
         for (UUID memberId : team.getMembers()) {
             ServerPlayer member = findPlayer(memberId);
@@ -695,6 +862,7 @@ public class TeamActions {
         if (inviter != null) {
             inviter.sendSystemMessage(prefix(playerName + " joined your team."));
         }
+        addSystemMessage(team, playerName + " joined the team!", -1, false);
         broadcastTeamSnapshot(team, player.getUUID(), "You joined \"" + team.getName() + "\"!",
                 TeamDataPayload.OPEN_CHAT);
     }

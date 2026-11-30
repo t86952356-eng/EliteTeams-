@@ -31,7 +31,10 @@ public final class Icons {
         PENCIL,
         PALETTE,
         SHIELD,
-        CLOCK
+        CLOCK,
+        REPLY,
+        SPEAKER,
+        MUTE
     }
 
     public static void draw(GuiGraphics graphics, Type type, float cx, float cy,
@@ -188,6 +191,47 @@ public final class Icons {
                 ModernGraphics.fillLine(graphics, cx, cy, cx, cy - half * 0.32F, thickness, color);
                 ModernGraphics.fillLine(graphics, cx, cy, cx + half * 0.26F, cy + half * 0.1F, thickness, color);
             }
+            case REPLY -> {
+                // A curved reply arrow: the tail arcs up and around, the
+                // head points left
+                polyline(graphics, thickness, color,
+                        cx + half * 0.45F, cy + half * 0.35F,
+                        cx + half * 0.45F, cy + half * 0.02F,
+                        cx + half * 0.25F, cy - half * 0.28F,
+                        cx - half * 0.05F, cy - half * 0.35F);
+                ModernGraphics.fillLine(graphics, cx - half * 0.05F, cy - half * 0.35F,
+                        cx - half * 0.4F, cy - half * 0.18F, thickness, color);
+                ModernGraphics.fillLine(graphics, cx - half * 0.05F, cy - half * 0.35F,
+                        cx - half * 0.28F, cy - half * 0.52F, thickness, color);
+            }
+            case SPEAKER -> speaker(graphics, cx, cy, size, color, thickness, false);
+            case MUTE -> speaker(graphics, cx, cy, size, color, thickness, true);
+        }
+    }
+
+    private static void speaker(GuiGraphics graphics, float cx, float cy, float size,
+                                 int color, float thickness, boolean crossed) {
+        float half = size * 0.5F;
+        // Speaker body
+        ModernGraphics.fillRoundRect(graphics, cx - half * 0.55F, cy - half * 0.16F,
+                size * 0.16F, size * 0.32F, thickness * 0.55F, color);
+        // Speaker cone
+        ModernGraphics.fillLine(graphics, cx - half * 0.38F, cy - half * 0.16F,
+                cx - half * 0.12F, cy - half * 0.4F, thickness, color);
+        ModernGraphics.fillLine(graphics, cx - half * 0.38F, cy + half * 0.16F,
+                cx - half * 0.12F, cy + half * 0.4F, thickness, color);
+        ModernGraphics.fillLine(graphics, cx - half * 0.12F, cy - half * 0.4F,
+                cx - half * 0.12F, cy + half * 0.4F, thickness, color);
+        if (crossed) {
+            ModernGraphics.fillLine(graphics, cx + half * 0.08F, cy - half * 0.22F,
+                    cx + half * 0.48F, cy + half * 0.22F, thickness, color);
+            ModernGraphics.fillLine(graphics, cx + half * 0.48F, cy - half * 0.22F,
+                    cx + half * 0.08F, cy + half * 0.22F, thickness, color);
+        } else {
+            ModernGraphics.fillLine(graphics, cx + half * 0.1F, cy - half * 0.18F,
+                    cx + half * 0.1F, cy + half * 0.18F, thickness, color);
+            ModernGraphics.fillLine(graphics, cx + half * 0.34F, cy - half * 0.3F,
+                    cx + half * 0.34F, cy + half * 0.3F, thickness, color);
         }
     }
 

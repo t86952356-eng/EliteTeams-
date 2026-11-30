@@ -24,26 +24,43 @@ public final class FaceRenderer {
     }
 
     /**
-     * Draws the framed square face of the given player, or a colored
-     * placeholder with the initial when the skin is not available.
+     * Draws the framed square face with the standard neutral frame color.
      */
     public static void drawFace(GuiGraphics graphics, UUID playerId, String name,
                                 float x, float y, float size, int fallbackColor) {
+        drawFace(graphics, playerId, name, x, y, size, fallbackColor, ModernTheme.FACE_FRAME);
+    }
+
+    /**
+     * Draws the framed square face of the given player, or a colored
+     * placeholder with the initial when the skin is not available. The
+     * face pixels are inset so they always stay inside the rounded
+     * frame, and the frame thickness follows the dynamic UI scale. The
+     * frame is drawn in the given color (for example the member's rank
+     * color in the team list).
+     */
+    public static void drawFace(GuiGraphics graphics, UUID playerId, String name,
+                                float x, float y, float size, int fallbackColor, int frameColor) {
+        float scale = ModernTheme.scale();
         float radius = Math.min(size * 0.22F, ModernTheme.RADIUS_SMALL);
+        float border = Math.max(0.75F, 1.0F * scale);
+        float inset = Math.max(1.0F, 0.32F * radius + 0.60F * border);
         PlayerInfo info = Minecraft.getInstance().getConnection() != null
                 ? Minecraft.getInstance().getConnection().getPlayerInfo(playerId)
                 : null;
         if (info != null) {
             ResourceLocation skin = info.getSkin().texture();
-            int px = Math.round(x);
-            int py = Math.round(y);
-            int ps = Math.max(1, Math.round(size));
+            int px = Math.round(x + inset);
+            int py = Math.round(y + inset);
+            int ps = Math.max(1, Math.round(size - inset * 2.0F));
             // Face layer + hat overlay, drawn upright exactly like the
-            // vanilla player-list heads.
+            // vanilla player-list heads, inset so no pixel crosses the
+            // rounded frame corners.
             graphics.blit(skin, px, py, ps, ps, 8.0F, 8.0F, 8, 8, 64, 64);
             graphics.blit(skin, px, py, ps, ps, 40.0F, 8.0F, 8, 8, 64, 64);
         } else {
-            ModernGraphics.fillRoundRect(graphics, x, y, size, size, radius,
+            ModernGraphics.fillRoundRect(graphics, x + inset, y + inset,
+                    size - inset * 2.0F, size - inset * 2.0F, radius,
                     (fallbackColor & 0x33FFFFFF) | (fallbackColor & 0xFF000000));
             ModernFont font = ModernFont.get();
             String initial = name == null || name.isEmpty() ? "?"
@@ -53,9 +70,10 @@ public final class FaceRenderer {
                     y + size * 0.5F + font.ascent(ModernTheme.fs(ModernTheme.FONT_SMALL)) * 0.5F,
                     ModernTheme.fs(ModernTheme.FONT_SMALL), 0xFFF2F3F5);
         }
-        // Frame border around the face
-        ModernGraphics.strokeRoundRect(graphics, x - 1.0F, y - 1.0F, size + 2.0F, size + 2.0F,
-                radius + 1.0F, 1.2F, ModernTheme.FACE_FRAME);
+        // Frame border hugging the face, drawn on top with a thickness
+        // tied to the dynamic UI scale
+        ModernGraphics.strokeRoundRect(graphics, x, y, size, size, radius,
+                border, frameColor);
     }
 
     /**

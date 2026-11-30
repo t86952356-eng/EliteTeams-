@@ -168,7 +168,7 @@ public class ColorNameOption extends AbstractWidget {
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
         float baseline = centerY + font.ascent(fontSize) * 0.5F;
         float cursorX = getX() + 12.0F + iconSize + 8.0F;
-        cursorX += font.draw(graphics, "ColorName:", cursorX, baseline, fontSize, ModernTheme.TEXT_DIM);
+        cursorX = font.draw(graphics, "ColorName:", cursorX, baseline, fontSize, ModernTheme.TEXT_DIM);
 
         // Small chip around the selected color name only
         String colorName = TeamColors.name(this.colorIndex);

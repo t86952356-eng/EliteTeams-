@@ -43,11 +43,13 @@ public record TeamDataPayload(
     public static final int OPEN_CHAT = 3;
     public static final int OPEN_JOIN = 4;
 
-    public record MemberEntry(String name, UUID id, boolean owner, boolean online,
-                              long playtimeMillis, long jumps) {
+    public record MemberEntry(String name, UUID id, boolean owner, boolean online, boolean muted,
+                              long playtimeMillis, long jumps, int messages) {
     }
 
-    public record ChatEntry(String name, UUID id, boolean owner, String text) {
+    public record ChatEntry(long messageId, String name, UUID senderId, boolean owner, String text,
+                            boolean system, int levelIndex, long replyToId, String replyToName,
+                            String replyPreview) {
     }
 
     public record RequestEntry(String name, UUID id) {
@@ -94,17 +96,25 @@ public record TeamDataPayload(
                             TeamActionPayload.readUuid(buffer),
                             buffer.readBoolean(),
                             buffer.readBoolean(),
+                            buffer.readBoolean(),
                             buffer.readLong(),
-                            TeamActionPayload.readVarLong(buffer)));
+                            TeamActionPayload.readVarLong(buffer),
+                            TeamActionPayload.readVarInt(buffer)));
                 }
                 members = memberList;
                 int messageCount = TeamActionPayload.readVarInt(buffer);
                 List<ChatEntry> messageList = new ArrayList<>(messageCount);
                 for (int i = 0; i < messageCount; i++) {
                     messageList.add(new ChatEntry(
+                            TeamActionPayload.readVarLong(buffer),
                             TeamActionPayload.readSmallUtf(buffer),
                             TeamActionPayload.readUuid(buffer),
                             buffer.readBoolean(),
+                            TeamActionPayload.readSmallUtf(buffer),
+                            buffer.readBoolean(),
+                            TeamActionPayload.readVarInt(buffer),
+                            TeamActionPayload.readVarLong(buffer),
+                            TeamActionPayload.readSmallUtf(buffer),
                             TeamActionPayload.readSmallUtf(buffer)));
                 }
                 messages = messageList;
@@ -158,15 +168,23 @@ public record TeamDataPayload(
                     TeamActionPayload.writeUuid(buffer, entry.id());
                     buffer.writeBoolean(entry.owner());
                     buffer.writeBoolean(entry.online());
+                    buffer.writeBoolean(entry.muted());
                     buffer.writeLong(entry.playtimeMillis());
                     TeamActionPayload.writeVarLong(buffer, entry.jumps());
+                    TeamActionPayload.writeVarInt(buffer, Math.max(0, entry.messages()));
                 }
                 TeamActionPayload.writeVarInt(buffer, payload.messages.size());
                 for (ChatEntry entry : payload.messages) {
+                    TeamActionPayload.writeVarLong(buffer, entry.messageId());
                     TeamActionPayload.writeSmallUtf(buffer, entry.name());
-                    TeamActionPayload.writeUuid(buffer, entry.id());
+                    TeamActionPayload.writeUuid(buffer, entry.senderId());
                     buffer.writeBoolean(entry.owner());
                     TeamActionPayload.writeSmallUtf(buffer, entry.text());
+                    buffer.writeBoolean(entry.system());
+                    TeamActionPayload.writeVarInt(buffer, entry.levelIndex());
+                    TeamActionPayload.writeVarLong(buffer, entry.replyToId());
+                    TeamActionPayload.writeSmallUtf(buffer, entry.replyToName());
+                    TeamActionPayload.writeSmallUtf(buffer, entry.replyPreview());
                 }
                 TeamActionPayload.writeVarInt(buffer, payload.requests.size());
                 for (RequestEntry entry : payload.requests) {

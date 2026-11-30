@@ -191,7 +191,8 @@ public class TeamManager {
                     UUID.fromString(message.get("sender").getAsString()),
                     message.has("name") ? message.get("name").getAsString() : "Unknown",
                     team.isOwner(UUID.fromString(message.get("sender").getAsString())),
-                    message.has("text") ? message.get("text").getAsString() : "");
+                    message.has("text") ? message.get("text").getAsString() : "",
+                    0L, "", "");
         }
     }
 

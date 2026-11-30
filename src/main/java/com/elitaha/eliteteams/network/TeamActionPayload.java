@@ -26,6 +26,8 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
     public static final String ACTION_LEAVE = "leave";
     public static final String ACTION_UPDATE = "update";
     public static final String ACTION_INVITE = "invite";
+    public static final String ACTION_KICK = "kick";
+    public static final String ACTION_MUTE = "mute";
 
     public static final TeamActionPayload menu() {
         return new TeamActionPayload(ACTION_MENU, "", "", 0, false, false, false);
@@ -48,8 +50,17 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
         return new TeamActionPayload(ACTION_REQUEST, teamId.toString(), "", 0, false, false, false);
     }
 
-    public static final TeamActionPayload chat(String message) {
-        return new TeamActionPayload(ACTION_CHAT, message, "", 0, false, false, false);
+    public static final TeamActionPayload chat(String message, long replyToId) {
+        return new TeamActionPayload(ACTION_CHAT, message,
+                replyToId > 0L ? String.valueOf(replyToId) : "", 0, false, false, false);
+    }
+
+    public static final TeamActionPayload kick(UUID playerId) {
+        return new TeamActionPayload(ACTION_KICK, playerId.toString(), "", 0, false, false, false);
+    }
+
+    public static final TeamActionPayload mute(UUID playerId, boolean mute) {
+        return new TeamActionPayload(ACTION_MUTE, playerId.toString(), "", 0, mute, false, false);
     }
 
     public static final TeamActionPayload accept(UUID playerId) {

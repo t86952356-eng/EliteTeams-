@@ -12,8 +12,9 @@ import net.minecraft.network.chat.Component;
 /**
  * The member profile screen (480 x 380 design units): the player's framed
  * square face, name and rank above their lifetime stats on this server
- * (total playtime ticking live and the total jump count). Profile
- * customization will be added in a future version.
+ * (total playtime ticking live, total jump count and the messages they
+ * sent in their current team). Further profile customization will be
+ * added in a future version.
  */
 public class ProfileScreen extends EliteScreen {
     private static final int WIDTH = 480;
@@ -85,8 +86,28 @@ public class ProfileScreen extends EliteScreen {
         font.draw(graphics, jumps, centerX + total * 0.5F - w2, statsY + ui(12.0F), text,
                 ModernTheme.TEXT);
 
-        font.drawCentered(graphics, "Profile customization is coming soon.",
-                centerX, this.panelY + ui(296.0F),
+        // Second row: the messages sent in the current team (per team,
+        // kept even after leaving and rejoining the team)
+        if (ClientTeamState.hasTeam && selfId != null) {
+            ClientTeamState.Member self = null;
+            for (ClientTeamState.Member member : ClientTeamState.MEMBERS) {
+                if (selfId.equals(member.id())) {
+                    self = member;
+                    break;
+                }
+            }
+            if (self != null) {
+                String msgs = self.messages() + " messages in this team";
+                float msgsWidth = font.width(msgs, small);
+                Icons.draw(graphics, Icons.Type.CHAT, centerX - msgsWidth * 0.5F - ui(10.0F),
+                        statsY + ui(31.0F), ui(12.0F), ModernTheme.TEXT_DIM, 1.4F * this.uiScale);
+                font.draw(graphics, msgs, centerX - msgsWidth * 0.5F, statsY + ui(34.0F),
+                        small, ModernTheme.TEXT);
+            }
+        }
+
+        font.drawCentered(graphics, "More profile customization is coming soon.",
+                centerX, this.panelY + ui(322.0F),
                 small, ModernTheme.TEXT_HINT);
     }
 }

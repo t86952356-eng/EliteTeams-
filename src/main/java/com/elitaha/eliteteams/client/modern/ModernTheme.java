@@ -49,6 +49,9 @@ public final class ModernTheme {
     public static final int RANK_OWNER = 0xFFF0B429;
     public static final int RANK_MEMBER = 0xFF9AA0A6;
 
+    // The system speaker of team announcements (purple label)
+    public static final int SYSTEM_LABEL = 0xFFA872FF;
+
     // Presence and faces
     public static final int ONLINE = 0xFF46B450;
     public static final int OFFLINE = 0xFF6E7480;

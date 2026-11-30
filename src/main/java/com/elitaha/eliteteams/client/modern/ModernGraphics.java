@@ -37,6 +37,7 @@ public final class ModernGraphics {
     private static ShaderInstance roundStrokeShader;
     private static ShaderInstance lineFillShader;
     private static ShaderInstance roundTexShader;
+    private static ShaderInstance bubbleFillShader;
     private static boolean failed;
 
     private static synchronized void ensureShaders() {
@@ -53,6 +54,8 @@ public final class ModernGraphics {
                     minecraft.getResourceManager(), "eliteteams:modern_line_fill", DefaultVertexFormat.POSITION_TEX_COLOR);
             roundTexShader = new ShaderInstance(
                     minecraft.getResourceManager(), "eliteteams:modern_round_tex", DefaultVertexFormat.POSITION_TEX_COLOR);
+            bubbleFillShader = new ShaderInstance(
+                    minecraft.getResourceManager(), "eliteteams:modern_bubble_fill", DefaultVertexFormat.POSITION_TEX_COLOR);
         } catch (Exception exception) {
             failed = true;
             EliteTeams.LOGGER.error("Failed to load EliteTeams modern shaders", exception);
@@ -182,6 +185,50 @@ public final class ModernGraphics {
 
     public static void fillCircle(GuiGraphics graphics, float cx, float cy, float radius, int color) {
         fillRoundRect(graphics, cx - radius, cy - radius, radius * 2.0F, radius * 2.0F, radius, color);
+    }
+
+    /**
+     * Fills a chat bubble body with its tail as one continuous shape:
+     * the union SDF of the rounded rectangle and the curved tail wedge
+     * is evaluated in a single draw call, so the tail grows seamlessly
+     * out of the bubble edge with the exact same translucency (no overlap
+     * darkening, no hairline seam). The tail base (TailA/TailB) sits on
+     * the bubble edge - asymmetric, with the top base point placed high
+     * and the bottom base point near the vertical middle - and the tip
+     * (TailC) drops below the middle toward the sender's face, while the
+     * shader carves the lower edge into a concave curve: a classic
+     * messenger tail instead of a straight arrowhead wedge.
+     *
+     * @param tailLeft true when the tail grows out of the left edge (tip
+     *                 further left), false for the right edge
+     */
+    public static void fillBubbleTail(GuiGraphics graphics, float x, float y, float w, float h,
+                                      float radius, int color, float tailTipX, float tailTipY,
+                                      float tailBaseTopY, float tailBaseBottomY, boolean tailLeft) {
+        ensureShaders();
+        if (bubbleFillShader == null) {
+            fillRoundRect(graphics, x, y, w, h, radius, color);
+            return;
+        }
+        float r = Math.min(Math.min(radius, w * 0.5F), h * 0.5F);
+        float baseX = tailLeft ? x : x + w;
+        float minX = Math.min(x - 1.5F, tailTipX - 1.5F);
+        float maxX = Math.max(x + w + 1.5F, tailTipX + 1.5F);
+        Matrix4f matrix = graphics.pose().last().pose();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(() -> bubbleFillShader);
+        BufferBuilder buffer = Tesselator.getInstance().begin(
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        quad(buffer, matrix, minX, y - 1.5F, maxX, y + h + 1.5F, color);
+        bubbleFillShader.apply();
+        bubbleFillShader.safeGetUniform("InnerRect").set(x + r, y + r, x + w - r, y + h - r);
+        bubbleFillShader.safeGetUniform("Radius").set(r);
+        bubbleFillShader.safeGetUniform("TailA").set(baseX, tailBaseTopY);
+        bubbleFillShader.safeGetUniform("TailB").set(baseX, tailBaseBottomY);
+        bubbleFillShader.safeGetUniform("TailC").set(tailTipX, tailTipY);
+        BufferUploader.drawWithShader(buffer.buildOrThrow());
+        RenderSystem.disableBlend();
     }
 
     private static void quad(BufferBuilder buffer, Matrix4f matrix,

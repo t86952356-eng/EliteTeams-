@@ -130,9 +130,12 @@ public class EliteTeams {
             if (teamManager != null) {
                 teamManager.updatePlayerName(player);
                 // Refresh the team screens of the other online members so
-                // presence dots and live stats update immediately.
+                // presence dots and live stats update immediately, and the
+                // team conversation notes the member coming online.
                 Team team = teamManager.getTeamOf(player.getUUID());
                 if (team != null) {
+                    TeamActions.addSystemMessage(team,
+                            player.getGameProfile().getName() + " is now online.", -1, false);
                     TeamActions.broadcastTeamSnapshot(team, player.getUUID(), "", TeamDataPayload.OPEN_NONE);
                 }
             }

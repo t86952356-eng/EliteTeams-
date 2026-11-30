@@ -41,8 +41,10 @@ import java.util.Map;
  * fallback for characters neither font can display.
  *
  * Two fonts are loaded: Inter for Latin text and Noto Sans Arabic for
- * Arabic text. Arabic runs are shaped the same way Modern UI shapes
- * them: Java2D layoutGlyphVector() performs the contextual letter-form
+ * Arabic text. Latin text is always drawn with the classic vanilla
+ * Minecraft font (scaled to the same visual size as the smooth metrics),
+ * while Arabic runs are shaped the same way Modern UI shapes them:
+ * Java2D layoutGlyphVector() performs the contextual letter-form
  * substitution (initial/medial/final/isolated) and reorders the glyphs
  * into right-to-left visual order; the whole shaped run is then baked
  * into the atlas as a single smooth image. Lines that start with Arabic
@@ -245,6 +247,12 @@ public final class ModernFont {
 
     public float width(String text, float size) {
         syncScale();
+        // Latin text is always rendered with the classic Minecraft font;
+        // Arabic keeps the smooth shaped renderer because the vanilla
+        // font cannot shape connected Arabic letters.
+        if (baseFont != null && !containsArabic(text)) {
+            return Minecraft.getInstance().font.width(text) * vanillaScale(size);
+        }
         if (baseFont == null || arabicFont == null) {
             return widthPlain(text, size);
         }
@@ -500,12 +508,12 @@ public final class ModernFont {
                     Math.round(x), Math.round(baselineY - 7), color, false);
             return x + minecraft.font.width(text);
         }
-        boolean anyArabic = false;
-        for (int i = 0; i < text.length() && !anyArabic; ) {
-            int codePoint = text.codePointAt(i);
-            i += Character.charCount(codePoint);
-            anyArabic = isArabicCodePoint(codePoint);
+        // The classic Minecraft font at the same visual size as the
+        // smooth metrics (the smooth Arabic renderer stays for Arabic).
+        if (!containsArabic(text)) {
+            return drawVanilla(graphics, text, x, baselineY, size, color);
         }
+        boolean anyArabic = containsArabic(text);
         if (!anyArabic || arabicFont == null) {
             return drawLtr(graphics, text, x, baselineY, size, color);
         }
@@ -672,6 +680,42 @@ public final class ModernFont {
                 glyph.u0(), glyph.v0(), glyph.u1(), glyph.v1(), color);
         BufferUploader.drawWithShader(buffer.buildOrThrow());
         RenderSystem.disableBlend();
+    }
+
+    /**
+     * Draws one line with the vanilla Minecraft font (the classic pixel
+     * look), scaled to exactly match the smooth font's visual size.
+     * Returns the final cursor X.
+     */
+    private float drawVanilla(GuiGraphics graphics, String text, float x,
+                              float baselineY, float size, int color) {
+        net.minecraft.client.gui.Font vanilla = Minecraft.getInstance().font;
+        float k = vanillaScale(size);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, baselineY - 7.0F * k, 0.0F);
+        graphics.pose().scale(k, k, 1.0F);
+        graphics.drawString(vanilla, text, 0, 0, color, false);
+        graphics.pose().popPose();
+        return x + vanilla.width(text) * k;
+    }
+
+    /**
+     * The pose scale that keeps vanilla glyphs visually as tall as the
+     * smooth Inter text at the same size.
+     */
+    private static float vanillaScale(float size) {
+        return size / 9.5F;
+    }
+
+    private static boolean containsArabic(String text) {
+        for (int i = 0; i < text.length(); ) {
+            int codePoint = text.codePointAt(i);
+            i += Character.charCount(codePoint);
+            if (isArabicCodePoint(codePoint)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

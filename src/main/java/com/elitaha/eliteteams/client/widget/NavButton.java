@@ -3,6 +3,7 @@ package com.elitaha.eliteteams.client.widget;
 import com.elitaha.eliteteams.client.gui.ClientTeamState;
 import com.elitaha.eliteteams.client.gui.FaceRenderer;
 import com.elitaha.eliteteams.client.modern.Icons;
+import com.elitaha.eliteteams.client.modern.ItemIcons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
@@ -17,9 +18,9 @@ import java.util.UUID;
 
 /**
  * One compact button of the members sidebar navigation bar: a rounded
- * tile with a player face (own profile) or a line icon above a small
- * caption ("Profile", "Settings", "Invite"). Inactive buttons are greyed
- * out.
+ * tile with a player face (own profile), a line icon or a real vanilla
+ * Minecraft item sprite above a small caption ("Profile", "Settings",
+ * "Invite"). Inactive buttons are greyed out.
  */
 public class NavButton extends AbstractWidget {
     public interface OnPress {
@@ -28,17 +29,29 @@ public class NavButton extends AbstractWidget {
 
     private final OnPress onPress;
     private final Icons.Type icon;
+    private final net.minecraft.resources.ResourceLocation itemIcon;
     private final boolean face;
     private float hoverAmount;
 
     public NavButton(int x, int y, int width, int height, Icons.Type icon, String caption, OnPress onPress) {
-        this(x, y, width, height, icon, caption, false, onPress);
+        this(x, y, width, height, icon, null, caption, false, onPress);
+    }
+
+    /**
+     * A nav button showing a real vanilla item sprite instead of a
+     * line icon (for example the glow ink sac or the book and quill).
+     */
+    public NavButton(int x, int y, int width, int height,
+                     net.minecraft.resources.ResourceLocation itemIcon, String caption, OnPress onPress) {
+        this(x, y, width, height, null, itemIcon, caption, false, onPress);
     }
 
     private NavButton(int x, int y, int width, int height, Icons.Type icon,
+                      net.minecraft.resources.ResourceLocation itemIcon,
                       String caption, boolean face, OnPress onPress) {
         super(x, y, width, height, Component.literal(caption));
         this.icon = icon;
+        this.itemIcon = itemIcon;
         this.face = face;
         this.onPress = onPress;
     }
@@ -47,7 +60,7 @@ public class NavButton extends AbstractWidget {
      * A nav button showing the local player's own skin face.
      */
     public static NavButton profileButton(int x, int y, int width, int height, OnPress onPress) {
-        return new NavButton(x, y, width, height, Icons.Type.PERSON, "Profile", true, onPress);
+        return new NavButton(x, y, width, height, Icons.Type.PERSON, null, "Profile", true, onPress);
     }
 
     @Override
@@ -89,6 +102,11 @@ public class NavButton extends AbstractWidget {
                         getX() + w * 0.5F - faceSize * 0.5F, centerY - faceSize * 0.5F,
                         faceSize, ClientTeamState.teamColor);
             }
+        } else if (this.itemIcon != null) {
+            float itemSize = Math.min(h * 0.42F, 15.0F * ModernTheme.scale());
+            ItemIcons.draw(graphics, this.itemIcon,
+                    getX() + w * 0.5F - itemSize * 0.5F, centerY - itemSize * 0.5F,
+                    itemSize, !this.active);
         } else if (this.icon != null) {
             Icons.draw(graphics, this.icon, getX() + w * 0.5F, centerY, iconSize,
                     iconColor, 1.6F * ModernTheme.scale());

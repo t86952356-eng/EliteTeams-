@@ -33,6 +33,13 @@ public class Team {
     private final Set<UUID> members = new LinkedHashSet<>();
     private final Map<UUID, String> memberNames = new LinkedHashMap<>();
     private final List<JoinRequest> requests = new ArrayList<>();
+    // Chat messages sent per player inside this team. Deliberately kept
+    // when a player leaves: joining another team gives them a separate
+    // counter there, and returning to this team restores this one.
+    private final Map<UUID, Integer> messageCounts = new LinkedHashMap<>();
+    // Members muted by the owner: they cannot send team chat messages
+    // until unmuted. Kicked or leaving members are removed from here.
+    private final java.util.Set<UUID> mutedMembers = new java.util.LinkedHashSet<>();
 
     public record JoinRequest(UUID id, String name, long time) {
     }
@@ -134,6 +141,8 @@ public class Team {
     public void removeMember(UUID playerId) {
         members.remove(playerId);
         memberNames.remove(playerId);
+        mutedMembers.remove(playerId);
+        // The message counter intentionally survives leaving the team.
     }
 
     public boolean isMember(UUID playerId) {
@@ -156,6 +165,36 @@ public class Team {
 
     public List<String> getMemberNames() {
         return memberNames.values().stream().collect(Collectors.toList());
+    }
+
+    /**
+     * How many chat messages this player has sent in this team so far.
+     */
+    public int getMessageCount(UUID playerId) {
+        Integer count = messageCounts.get(playerId);
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * Counts one more sent chat message for this player.
+     */
+    public void incrementMessageCount(UUID playerId) {
+        messageCounts.merge(playerId, 1, Integer::sum);
+    }
+
+    /**
+     * When true this member cannot send messages in the team chat.
+     */
+    public boolean isMuted(UUID playerId) {
+        return mutedMembers.contains(playerId);
+    }
+
+    public void setMuted(UUID playerId, boolean muted) {
+        if (muted) {
+            mutedMembers.add(playerId);
+        } else {
+            mutedMembers.remove(playerId);
+        }
     }
 
     public List<JoinRequest> getRequests() {
@@ -206,6 +245,19 @@ public class Team {
             requestArray.add(entry);
         }
         object.add("requests", requestArray);
+        JsonArray countArray = new JsonArray();
+        for (Map.Entry<UUID, Integer> entry : messageCounts.entrySet()) {
+            JsonObject countEntry = new JsonObject();
+            countEntry.addProperty("uuid", entry.getKey().toString());
+            countEntry.addProperty("count", entry.getValue());
+            countArray.add(countEntry);
+        }
+        object.add("messageCounts", countArray);
+        JsonArray mutedArray = new JsonArray();
+        for (UUID mutedId : mutedMembers) {
+            mutedArray.add(mutedId.toString());
+        }
+        object.add("muted", mutedArray);
         return object;
     }
 
@@ -237,6 +289,19 @@ public class Team {
                         entry.has("name") ? entry.get("name").getAsString() : "Unknown",
                         entry.has("time") ? entry.get("time").getAsLong() : 0L
                 ));
+            }
+        }
+        if (object.has("messageCounts")) {
+            for (JsonElement element : object.getAsJsonArray("messageCounts")) {
+                JsonObject entry = element.getAsJsonObject();
+                team.messageCounts.put(
+                        UUID.fromString(entry.get("uuid").getAsString()),
+                        entry.has("count") ? entry.get("count").getAsInt() : 0);
+            }
+        }
+        if (object.has("muted")) {
+            for (JsonElement element : object.getAsJsonArray("muted")) {
+                team.mutedMembers.add(UUID.fromString(element.getAsString()));
             }
         }
         return team;

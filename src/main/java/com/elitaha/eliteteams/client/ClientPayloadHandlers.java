@@ -46,7 +46,7 @@ public final class ClientPayloadHandlers {
 
     public static void handleTeamChat(TeamChatPayload payload) {
         Minecraft minecraft = Minecraft.getInstance();
-        ClientTeamState.addMessage(payload.senderName(), payload.senderId(), payload.owner(), payload.text());
+        ClientTeamState.addMessage(payload);
         if (minecraft.screen instanceof TeamChatScreen screen) {
             screen.onChatMessage();
         }

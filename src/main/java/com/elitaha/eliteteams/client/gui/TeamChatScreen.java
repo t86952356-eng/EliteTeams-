@@ -1,6 +1,7 @@
 package com.elitaha.eliteteams.client.gui;
 
 import com.elitaha.eliteteams.client.modern.Icons;
+import com.elitaha.eliteteams.client.modern.ItemIcons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
@@ -8,25 +9,50 @@ import com.elitaha.eliteteams.client.widget.ModernButton;
 import com.elitaha.eliteteams.client.widget.ModernEditBox;
 import com.elitaha.eliteteams.client.widget.NavButton;
 import com.elitaha.eliteteams.network.TeamActionPayload;
+import com.elitaha.eliteteams.team.MessageLevels;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * The main team screen (860 x 440 design units). The window is split in
  * two: a left members section with a lighter background (a card per
- * member with a big framed square face, the presence dot, the name with
- * the rank in parentheses directly above the lifetime playtime and jump
- * count, and a bottom navigation bar with Profile, Settings and Invite),
- * and the large group chat area on the right. The team name with its
- * type and member count sits in the top-left corner of the header.
- * Every message is a messenger-style bubble (like Telegram): the
- * sender's framed square face sits left, a small tail points from the
- * bubble to the face, and the sender name with the rank in parentheses
- * plus the message text live inside the bubble itself.
+ * member with a big framed square face outlined in the rank color, the
+ * presence dot, the white name with the rank in parentheses directly
+ * above the lifetime playtime and jump count, and a bottom navigation
+ * bar with Profile, Settings (glow ink sac) and Invite (book and
+ * quill)), and the large group chat area on the right.
+ *
+ * The conversation is a real messenger: the messages you send sit on the
+ * left with your face at the far edge, every received message (from
+ * teammates or the system) sits on the right. Each bubble grows a
+ * classic curved messenger tail out of its edge toward the sender's
+ * face: an asymmetric wedge whose base sits high on the edge, whose tip
+ * drops toward the face and whose lower edge is carved into a concave
+ * curve - drawn as one continuous shape with the bubble, so tail and
+ * bubble are a single seamless piece. System announcements arrive like
+ * a member without a profile: just a bubble from the right with the
+ * purple "System" label above it, and milestone announcements render
+ * the unlocked chat level with its color and item icon.
+ *
+ * Every received member bubble carries a small curved reply arrow in
+ * its bottom-right corner: pressing it opens the reply bar above the
+ * input ("Replying to ...") with an X to cancel, and the sent reply
+ * shows a clickable preview above its bubble that jumps to the original
+ * message (which flashes briefly).
+ *
+ * Clicking a member card opens the member drawer: four separate action
+ * tiles sliding out next to the card - Profile (everyone), Permissions
+ * and Kick (owner only) and Mute (owner only, blocks team chat until
+ * unmuted).
  */
 public class TeamChatScreen extends EliteScreen {
     private static final int WIDTH = 860;
@@ -40,15 +66,53 @@ public class TeamChatScreen extends EliteScreen {
     private static final float CARD_SPACING = 7.0F;
     private static final float FACE_SIZE = 19.0F;
     private static final float MEMBER_FACE_SIZE = 36.0F;
-    // Message bubble geometry: avatar - tail - bubble
+    // Message bubble geometry: avatar - tail - bubble. The tail is the
+    // classic messenger tail: an asymmetric curved wedge whose base sits
+    // high on the bubble edge and whose tip drops toward the face
     private static final float TAIL_WIDTH = 7.0F;
+    private static final float TAIL_BASE_TOP = 6.5F;
+    private static final float TAIL_BASE_BOTTOM = 2.5F;
+    private static final float TAIL_TIP_DROP = 5.5F;
     private static final float BUBBLE_PAD = 9.0F;
     private static final int MAX_LINES_PER_MESSAGE = 13;
+    // The curved reply arrow inside received bubbles
+    private static final float REPLY_ARROW = 11.0F;
+    // The member drawer: four tiles sliding out of the members sidebar
+    private static final float DRAWER_W = 158.0F;
+    private static final float DRAWER_ROW_H = 34.0F;
+    private static final float DRAWER_GAP = 5.0F;
+    private static final float DRAWER_PAD = 8.0F;
 
     private ModernEditBox input;
     private float chatScroll;
     private boolean followBottom = true;
     private float memberScroll;
+
+    // Reply state: the message being answered (null = normal mode)
+    private record ReplyTarget(long messageId, String name) {
+    }
+
+    private ReplyTarget replyTarget;
+    private float[] replyCancelRect;
+
+    // The member drawer
+    private UUID drawerMemberId;
+    private float drawerAmount;
+    private boolean drawerClosing;
+    private float[] drawerRect;
+    private final List<float[]> drawerRowRects = new ArrayList<>();
+
+    // Hit areas captured while rendering (checked on the next click)
+    private record CardHit(UUID memberId, float x, float y, float w, float h) {
+    }
+
+    private final List<CardHit> memberCardHits = new ArrayList<>();
+    private final Map<Long, float[]> replyArrowHits = new HashMap<>();
+    private final Map<Long, float[]> replyPreviewHits = new HashMap<>();
+
+    // Jump-to-message flash
+    private long highlightMessageId;
+    private long highlightTime;
 
     public TeamChatScreen() {
         super(Component.literal("Team Chat"), WIDTH, HEIGHT);
@@ -113,7 +177,7 @@ public class TeamChatScreen extends EliteScreen {
         float inputWidth = chatWidth() - sendWidth - ui(6.0F);
         this.input = new ModernEditBox(Math.round(chatLeft()), Math.round(inputY),
                 Math.round(inputWidth), Math.round(ui(32.0F)))
-                .hint("Type a message...")
+                .hint(selfMuted() ? "You are muted in this team" : "Type a message...")
                 .maxLength(256);
         this.addRenderableWidget(this.input);
         this.setInitialFocus(this.input);
@@ -127,6 +191,8 @@ public class TeamChatScreen extends EliteScreen {
 
         // Bottom navigation of the members section: Profile, Settings,
         // Invite - three compact buttons that never cross the section line.
+        // Settings carries the glow ink sac item and Invite the book and
+        // quill item, exactly like the real vanilla item sprites.
         float navW = (sidebarWidth() - ui(12.0F)) / 3.0F;
         float navGap = ui(6.0F);
         this.addRenderableWidget(NavButton.profileButton(
@@ -136,15 +202,34 @@ public class TeamChatScreen extends EliteScreen {
         NavButton settingsButton = new NavButton(
                 Math.round(sidebarX() + navW + navGap), Math.round(navY()),
                 Math.round(navW), Math.round(ui(NAV_HEIGHT)),
-                Icons.Type.GEAR, "Settings", button -> openSettings());
+                ItemIcons.GLOW_INK_SAC, "Settings", button -> openSettings());
         settingsButton.active = ClientTeamState.isOwner;
         this.addRenderableWidget(settingsButton);
         NavButton inviteButton = new NavButton(
                 Math.round(sidebarX() + (navW + navGap) * 2.0F), Math.round(navY()),
                 Math.round(navW), Math.round(ui(NAV_HEIGHT)),
-                Icons.Type.PERSON_PLUS, "Invite", button -> openInvite());
+                ItemIcons.BOOK_AND_QUILL, "Invite", button -> openInvite());
         inviteButton.active = ClientTeamState.isOwner;
         this.addRenderableWidget(inviteButton);
+    }
+
+    private boolean selfMuted() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) {
+            return false;
+        }
+        for (ClientTeamState.Member member : ClientTeamState.MEMBERS) {
+            if (minecraft.player.getUUID().equals(member.id())) {
+                return member.muted();
+            }
+        }
+        return false;
+    }
+
+    private boolean isSelf(UUID senderId) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return minecraft.player != null && senderId != null
+                && senderId.equals(minecraft.player.getUUID());
     }
 
     private void openRequests() {
@@ -182,8 +267,10 @@ public class TeamChatScreen extends EliteScreen {
         if (message.isEmpty()) {
             return;
         }
-        PacketDistributor.sendToServer(TeamActionPayload.chat(message));
+        long replyId = this.replyTarget == null ? 0L : this.replyTarget.messageId();
+        PacketDistributor.sendToServer(TeamActionPayload.chat(message, replyId));
         this.input.setValue("");
+        this.replyTarget = null;
         this.followBottom = true;
     }
 
@@ -198,15 +285,21 @@ public class TeamChatScreen extends EliteScreen {
     // Layout measurement
     // ------------------------------------------------------------------
 
-    private record MessageLayout(List<String> lines, float cardWidth, float cardHeight, float textWidth) {
+    private record MessageLayout(List<String> lines, float bubbleW, float bubbleH,
+                                 float rowH, boolean right, boolean system,
+                                 float aboveH, float levelW) {
     }
 
     private MessageLayout layoutMessage(ModernFont font, ClientTeamState.Message message) {
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        // Bubble inner width: chat width minus avatar, tail and padding
+        // Bubbles of received member messages reserve room for the reply
+        // arrow in their bottom-right corner
+        boolean system = message.system();
+        boolean right = system || !isSelf(message.senderId());
+        float arrowRoom = !system && right ? ui(REPLY_ARROW) + ui(3.0F) : 0.0F;
         float availableText = chatWidth() - ui(FACE_SIZE) - ui(TAIL_WIDTH)
-                - ui(BUBBLE_PAD) * 2.0F - ui(2.0F);
+                - ui(BUBBLE_PAD) * 2.0F - arrowRoom - ui(2.0F);
         List<String> lines = font.splitLines(message.text(), availableText, fontSize);
         if (lines.size() > MAX_LINES_PER_MESSAGE) {
             List<String> trimmed = new ArrayList<>(lines.subList(0, MAX_LINES_PER_MESSAGE));
@@ -217,27 +310,48 @@ public class TeamChatScreen extends EliteScreen {
             trimmed.set(trimmed.size() - 1, last + "...");
             lines = trimmed;
         }
-        // Sender name and rank in parentheses inside the bubble (the
-        // name font is a little smaller than the message font)
-        String rank = "(" + (message.owner() ? "Owner" : "Member") + ")";
-        float nameWidth = font.width(message.name(), smallSize)
-                + ui(4.0F) + font.width(rank, smallSize);
+        // Sender name and rank in parentheses inside the bubble
+        float nameRowH = 0.0F;
+        float nameW = 0.0F;
+        if (!system) {
+            String rank = "(" + (message.owner() ? "Owner" : "Member") + ")";
+            nameRowH = font.lineHeight(smallSize) + ui(3.0F);
+            nameW = font.width(message.name(), smallSize)
+                    + ui(2.0F) + font.width(rank, smallSize);
+        }
+        // The milestone announcement shows the unlocked level with its
+        // item icon on an extra line inside the system bubble
+        float levelLineH = 0.0F;
+        float levelW = 0.0F;
+        MessageLevels.Level level = system && message.levelIndex() >= 0
+                && message.levelIndex() < MessageLevels.LEVELS.length
+                ? MessageLevels.LEVELS[message.levelIndex()] : null;
+        if (level != null) {
+            levelLineH = font.lineHeight(fontSize) + ui(2.0F);
+            levelW = ui(12.0F) + ui(5.0F)
+                    + font.width(level.name() + " level unlocked!", fontSize);
+        }
         float maxLineWidth = 0.0F;
         for (String line : lines) {
             maxLineWidth = Math.max(maxLineWidth, font.width(line, fontSize));
         }
-        float contentWidth = Math.max(nameWidth, maxLineWidth);
-        float cardWidth = Math.min(chatWidth(),
-                ui(FACE_SIZE) + ui(TAIL_WIDTH) + ui(BUBBLE_PAD) + contentWidth + ui(BUBBLE_PAD));
-        float cardHeight = ui(BUBBLE_PAD) + font.lineHeight(smallSize) + ui(3.0F)
-                + lines.size() * font.lineHeight(fontSize) + ui(BUBBLE_PAD - 2.0F);
-        return new MessageLayout(lines, cardWidth, cardHeight, contentWidth);
+        float contentWidth = Math.max(Math.max(nameW, maxLineWidth), levelW);
+        float bubbleW = Math.min(chatWidth() - ui(FACE_SIZE) - ui(TAIL_WIDTH),
+                ui(BUBBLE_PAD) + contentWidth + ui(BUBBLE_PAD) + arrowRoom);
+        float bubbleH = ui(BUBBLE_PAD) + nameRowH
+                + lines.size() * font.lineHeight(fontSize) + levelLineH + ui(BUBBLE_PAD - 2.0F);
+        // The line above the bubble: the purple System label or the
+        // clickable reply preview
+        float aboveH = system || message.replyToId() > 0L
+                ? font.lineHeight(smallSize) + ui(2.0F) : 0.0F;
+        return new MessageLayout(lines, bubbleW, bubbleH, aboveH + bubbleH,
+                right, system, aboveH, levelW);
     }
 
     private float chatContentHeight(ModernFont font) {
         float total = 0.0F;
         for (ClientTeamState.Message message : ClientTeamState.MESSAGES) {
-            total += layoutMessage(font, message).cardHeight() + ui(CARD_SPACING);
+            total += layoutMessage(font, message).rowH() + ui(CARD_SPACING);
         }
         return total;
     }
@@ -274,6 +388,197 @@ public class TeamChatScreen extends EliteScreen {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            // 1. The member drawer consumes the click first
+            if (this.drawerMemberId != null && this.drawerAmount > 0.6F && this.drawerRect != null) {
+                if (inside(this.drawerRect, mouseX, mouseY)) {
+                    handleDrawerClick(mouseX, mouseY);
+                    return true;
+                }
+                closeDrawer();
+                // A click on another member card swaps the drawer to that
+                // member, anything else just closes it
+                CardHit card = cardAt(mouseX, mouseY);
+                if (card != null) {
+                    openDrawer(card.memberId());
+                }
+                return true;
+            }
+            // 2. The X of the reply bar cancels reply mode
+            if (this.replyTarget != null && this.replyCancelRect != null
+                    && inside(this.replyCancelRect, mouseX, mouseY)) {
+                this.replyTarget = null;
+                return true;
+            }
+            // 3. The curved reply arrow of a received bubble
+            for (Map.Entry<Long, float[]> hit : this.replyArrowHits.entrySet()) {
+                if (inside(hit.getValue(), mouseX, mouseY)) {
+                    startReply(hit.getKey());
+                    return true;
+                }
+            }
+            // 4. The reply preview above a bubble jumps to the original
+            // message it answered
+            for (Map.Entry<Long, float[]> hit : this.replyPreviewHits.entrySet()) {
+                if (inside(hit.getValue(), mouseX, mouseY)) {
+                    jumpToMessage(hit.getKey());
+                    return true;
+                }
+            }
+            // 5. Member cards open the member drawer
+            CardHit card = cardAt(mouseX, mouseY);
+            if (card != null) {
+                openDrawer(card.memberId());
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private boolean inside(float[] rect, double mouseX, double mouseY) {
+        return mouseX >= rect[0] && mouseX <= rect[0] + rect[2]
+                && mouseY >= rect[1] && mouseY <= rect[1] + rect[3];
+    }
+
+    private CardHit cardAt(double mouseX, double mouseY) {
+        for (CardHit card : this.memberCardHits) {
+            if (mouseX >= card.x() && mouseX <= card.x() + card.w()
+                    && mouseY >= card.y() && mouseY <= card.y() + card.h()) {
+                return card;
+            }
+        }
+        return null;
+    }
+
+    private ClientTeamState.Message messageById(long messageId) {
+        for (ClientTeamState.Message message : ClientTeamState.MESSAGES) {
+            if (message.messageId() == messageId) {
+                return message;
+            }
+        }
+        return null;
+    }
+
+    private void startReply(long messageId) {
+        ClientTeamState.Message message = messageById(messageId);
+        if (message == null || message.system()) {
+            return;
+        }
+        this.replyTarget = new ReplyTarget(messageId, message.name());
+    }
+
+    /**
+     * Scrolls the conversation to the message a reply points at and
+     * flashes it for a moment.
+     */
+    private void jumpToMessage(long messageId) {
+        ModernFont font = ModernFont.get();
+        float top = this.panelY + ui(TOP);
+        float viewHeight = chatBottom() - top;
+        float cursor = top + ui(2.0F);
+        for (ClientTeamState.Message message : ClientTeamState.MESSAGES) {
+            MessageLayout layout = layoutMessage(font, message);
+            if (message.messageId() == messageId) {
+                float maxScroll = Math.max(0.0F, chatContentHeight(font) - viewHeight);
+                this.chatScroll = Math.clamp(cursor + layout.rowH() * 0.5F - viewHeight * 0.5F,
+                        0.0F, maxScroll);
+                this.followBottom = false;
+                this.highlightMessageId = messageId;
+                this.highlightTime = System.currentTimeMillis();
+                return;
+            }
+            cursor += layout.rowH() + ui(CARD_SPACING);
+        }
+        showStatus("The original message is no longer available.", ModernTheme.TEXT_DIM);
+    }
+
+    private void openDrawer(UUID memberId) {
+        this.drawerMemberId = memberId;
+        this.drawerClosing = false;
+        this.drawerAmount = Math.max(this.drawerAmount, 0.0F);
+    }
+
+    private void closeDrawer() {
+        if (this.drawerMemberId != null) {
+            this.drawerClosing = true;
+        }
+    }
+
+    private ClientTeamState.Member drawerMember() {
+        if (this.drawerMemberId == null) {
+            return null;
+        }
+        for (ClientTeamState.Member member : ClientTeamState.MEMBERS) {
+            if (this.drawerMemberId.equals(member.id())) {
+                return member;
+            }
+        }
+        return null;
+    }
+
+    private void handleDrawerClick(double mouseX, double mouseY) {
+        ClientTeamState.Member member = drawerMember();
+        if (member == null) {
+            closeDrawer();
+            return;
+        }
+        boolean self = isSelf(member.id());
+        for (int row = 0; row < this.drawerRowRects.size(); row++) {
+            if (!inside(this.drawerRowRects.get(row), mouseX, mouseY)) {
+                continue;
+            }
+            switch (row) {
+                case 0 -> { // Profile: every member can use it
+                    if (this.minecraft != null) {
+                        this.minecraft.setScreen(new MemberProfileScreen(this, member.id()));
+                    }
+                }
+                case 1 -> { // Permissions: owner only
+                    if (ClientTeamState.isOwner && this.minecraft != null) {
+                        this.minecraft.setScreen(new MemberPermissionsScreen(this, member.name()));
+                    }
+                }
+                case 2 -> { // Kick: owner only, never yourself
+                    if (ClientTeamState.isOwner && !self) {
+                        PacketDistributor.sendToServer(TeamActionPayload.kick(member.id()));
+                        closeDrawer();
+                    }
+                }
+                case 3 -> { // Mute toggle: owner only, never yourself
+                    if (ClientTeamState.isOwner && !self) {
+                        PacketDistributor.sendToServer(TeamActionPayload.mute(member.id(), !member.muted()));
+                        closeDrawer();
+                    }
+                }
+                default -> {
+                }
+            }
+            return;
+        }
+        // A click on the drawer padding keeps it open
+    }
+
+    @Override
+    public void onClose() {
+        // Esc closes the drawer first, the whole screen second
+        if (this.drawerMemberId != null) {
+            closeDrawer();
+            return;
+        }
+        super.onClose();
+    }
+
+    @Override
+    public void tick() {
+        // Retire the finished close animation
+        if (this.drawerClosing && this.drawerMemberId != null && this.drawerAmount < 0.04F) {
+            this.drawerMemberId = null;
+            this.drawerClosing = false;
+        }
+    }
+
     // ------------------------------------------------------------------
     // Rendering
     // ------------------------------------------------------------------
@@ -284,9 +589,15 @@ public class TeamChatScreen extends EliteScreen {
         float x = this.panelX;
         float y = this.panelY;
 
+        this.memberCardHits.clear();
+        this.replyArrowHits.clear();
+        this.replyPreviewHits.clear();
+
         renderHeader(graphics, font, x, y);
-        renderMembersSection(graphics, font, mouseX, mouseY);
-        renderChatArea(graphics, font);
+        renderMembersSection(graphics, font);
+        renderChatArea(graphics, font, mouseX, mouseY);
+        renderDrawer(graphics, font, mouseX, mouseY);
+        renderReplyBar(graphics, font, mouseX, mouseY);
         renderRequestsBadge(graphics, font, x, y);
     }
 
@@ -299,19 +610,19 @@ public class TeamChatScreen extends EliteScreen {
         float titleSize = ModernTheme.fs(ModernTheme.FONT_TITLE);
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
 
-        float nameWidth = font.draw(graphics, ClientTeamState.teamName, x + ui(16.0F), y + ui(28.0F),
+        float nameEnd = font.draw(graphics, ClientTeamState.teamName, x + ui(16.0F), y + ui(28.0F),
                 titleSize, ClientTeamState.teamColor);
         boolean open = ClientTeamState.teamOpen;
         Icons.Type typeIcon = open ? Icons.Type.GLOBE : Icons.Type.LOCK;
         int typeColor = open ? ModernTheme.GREEN : ModernTheme.TEXT_DIM;
-        float iconX = x + ui(16.0F) + nameWidth + ui(10.0F) + ui(5.0F);
-        Icons.draw(graphics, typeIcon, iconX, y + ui(30.0F), ui(10.0F), typeColor,
+        float iconX = nameEnd + ui(9.0F);
+        Icons.draw(graphics, typeIcon, iconX + ui(5.0F), y + ui(30.0F), ui(10.0F), typeColor,
                 1.4F * this.uiScale);
-        float typeWidth = font.draw(graphics, open ? "Public" : "Private", iconX + ui(7.0F),
+        float typeEnd = font.draw(graphics, open ? "Public" : "Private", iconX + ui(12.0F),
                 y + ui(32.0F), smallSize, typeColor);
         int memberCount = ClientTeamState.MEMBERS.size();
         font.draw(graphics, "  " + memberCount + "/" + ClientTeamState.maxMembers + " members",
-                iconX + ui(7.0F) + typeWidth, y + ui(32.0F), smallSize, ModernTheme.TEXT_DIM);
+                typeEnd, y + ui(32.0F), smallSize, ModernTheme.TEXT_DIM);
 
         // Section labels
         font.draw(graphics, "MEMBERS " + memberCount + "/" + ClientTeamState.maxMembers,
@@ -328,7 +639,7 @@ public class TeamChatScreen extends EliteScreen {
                 y + this.panelHeight - ui(12.0F), ui(1.0F), ModernTheme.STROKE);
     }
 
-    private void renderMembersSection(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
+    private void renderMembersSection(GuiGraphics graphics, ModernFont font) {
         float sidebarX = sidebarX();
         float top = this.panelY + ui(TOP);
         float bottom = sidebarBottom();
@@ -369,40 +680,59 @@ public class TeamChatScreen extends EliteScreen {
     }
 
     /**
-     * One member card: the big framed square face with the presence dot
-     * on the left, the name with the rank in parentheses, and the
-     * lifetime playtime (ticking live) and jump count directly under it.
+     * One member card: the big framed square face outlined in the rank
+     * color with the presence dot on the left, the white name with the
+     * rank in parentheses, and the lifetime playtime (ticking live) and
+     * jump count directly under it. Clicking the card opens the member
+     * drawer.
      */
     private void drawMemberCard(GuiGraphics graphics, ModernFont font, float sidebarX,
                                  float rowY, ClientTeamState.Member member) {
+        boolean selected = member.id() != null && member.id().equals(this.drawerMemberId);
         ModernGraphics.fillRoundRect(graphics, sidebarX, rowY, sidebarWidth(), ui(MEMBER_ROW),
-                ModernTheme.RADIUS_CARD, ModernTheme.CARD_BG);
+                ModernTheme.RADIUS_CARD, selected
+                        ? ModernButton.blend(ModernTheme.CARD_BG, ModernTheme.CARD_BG_HOVER, 0.7F)
+                        : ModernTheme.CARD_BG);
 
         float faceSize = ui(MEMBER_FACE_SIZE);
         float faceX = sidebarX + ui(9.0F);
         float faceY = rowY + (ui(MEMBER_ROW) - faceSize) * 0.5F;
+        // The face frame follows the member's rank color
         FaceRenderer.drawFace(graphics, member.id(), member.name(), faceX, faceY,
-                faceSize, ClientTeamState.teamColor);
+                faceSize, ClientTeamState.teamColor,
+                member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
         FaceRenderer.drawPresenceDot(graphics, faceX + faceSize, faceY + faceSize, member.online());
 
         float textX = faceX + faceSize + ui(9.0F);
         float nameSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
         float nameBaseline = faceY + font.ascent(nameSize) - ui(1.0F);
-        float nameWidth = font.draw(graphics, member.name(), textX, nameBaseline,
-                nameSize, member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.TEXT);
-        font.draw(graphics, member.owner() ? " (Owner)" : " (Member)",
-                textX + nameWidth, nameBaseline,
-                nameSize, member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
+        // White name with the rank in parentheses directly after it
+        float nameEnd = font.draw(graphics, member.name(), textX, nameBaseline,
+                nameSize, 0xFFFFFFFF);
+        font.draw(graphics, member.owner() ? "(Owner)" : "(Member)",
+                nameEnd + ui(2.0F), nameBaseline, nameSize,
+                member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
 
         String playtime = ClientTeamState.formatPlaytime(ClientTeamState.livePlaytime(member));
-        String stats = playtime + " - " + member.jumps() + " jumps";
+        String stats = playtime + " - " + member.jumps() + " jumps - " + member.messages() + " msgs";
         float statsBaseline = faceY + faceSize - ui(2.0F) - font.descent(
                 ModernTheme.fs(ModernTheme.FONT_SMALL));
         font.draw(graphics, stats, textX, statsBaseline,
                 ModernTheme.fs(ModernTheme.FONT_SMALL), ModernTheme.TEXT_HINT);
+
+        if (member.muted()) {
+            // A tiny muted marker at the card's right edge
+            Icons.draw(graphics, Icons.Type.MUTE,
+                    sidebarX + sidebarWidth() - ui(12.0F), rowY + ui(11.0F),
+                    ui(9.0F), ModernTheme.TEXT_HINT, 1.4F * this.uiScale);
+        }
+        if (member.id() != null) {
+            this.memberCardHits.add(new CardHit(member.id(), sidebarX, rowY,
+                    sidebarWidth(), ui(MEMBER_ROW)));
+        }
     }
 
-    private void renderChatArea(GuiGraphics graphics, ModernFont font) {
+    private void renderChatArea(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         float chatX = chatLeft();
         float top = this.panelY + ui(TOP);
         float bottom = chatBottom();
@@ -424,8 +754,8 @@ public class TeamChatScreen extends EliteScreen {
         float baseY = top + ui(2.0F) - this.chatScroll;
         for (ClientTeamState.Message message : ClientTeamState.MESSAGES) {
             MessageLayout layout = layoutMessage(font, message);
-            drawMessageCard(graphics, font, chatX, baseY, layout, message);
-            baseY += layout.cardHeight() + ui(CARD_SPACING);
+            drawMessageCard(graphics, font, chatX, baseY, layout, message, mouseX, mouseY);
+            baseY += layout.rowH() + ui(CARD_SPACING);
         }
         if (ClientTeamState.MESSAGES.isEmpty()) {
             font.drawCentered(graphics, "No messages yet. Say hello to your team!",
@@ -447,53 +777,300 @@ public class TeamChatScreen extends EliteScreen {
         }
     }
 
-    private void drawMessageCard(GuiGraphics graphics, ModernFont font, float x, float y,
-                                 MessageLayout layout, ClientTeamState.Message message) {
-        if (y > this.panelY + this.panelHeight || y + layout.cardHeight() < this.panelY + ui(TOP)) {
+    /**
+     * One conversation row. Own messages anchor on the left (face at the
+     * far edge, bubble with a left tail), received messages anchor on
+     * the right, and system messages arrive like a member without a
+     * profile: a bubble from the right under the purple System label.
+     */
+    private void drawMessageCard(GuiGraphics graphics, ModernFont font, float chatX, float y,
+                                 MessageLayout layout, ClientTeamState.Message message,
+                                 int mouseX, int mouseY) {
+        if (y > this.panelY + this.panelHeight || y + layout.rowH() < this.panelY + ui(TOP)) {
             return;
         }
-        // Sender avatar on the left
         float faceSize = ui(FACE_SIZE);
-        float faceX = x;
-        float faceY = y + (layout.cardHeight() - faceSize) * 0.5F;
-        FaceRenderer.drawFace(graphics, message.id(), message.name(), faceX, faceY,
-                faceSize, ClientTeamState.teamColor);
+        float bubbleX;
+        float faceX = 0.0F;
+        boolean member = !layout.system();
+        if (layout.right()) {
+            // Received: the sender's face hugs the right edge, the bubble
+            // sits to its left with the tail pointing right
+            faceX = chatX + chatWidth() - faceSize - ui(2.0F);
+            bubbleX = faceX - ui(TAIL_WIDTH) - layout.bubbleW();
+        } else {
+            // Own: the face hugs the left edge, the tail points left
+            faceX = chatX + ui(2.0F);
+            bubbleX = faceX + faceSize + ui(TAIL_WIDTH);
+        }
+        float bubbleY = y + layout.aboveH();
+        float bubbleW = layout.bubbleW();
+        float bubbleH = layout.bubbleH();
 
-        // The bubble: rounded panel with a small tail pointing at the face
-        float bubbleX = faceX + faceSize + ui(TAIL_WIDTH);
-        float bubbleW = layout.cardWidth() - ui(FACE_SIZE) - ui(TAIL_WIDTH);
-        float bubbleH = layout.cardHeight();
-        int bubbleColor = message.owner()
-                ? ModernButton.blend(ModernTheme.CARD_BG, ModernTheme.RANK_OWNER, 0.10F)
-                : ModernTheme.CARD_BG;
-        ModernGraphics.fillRoundRect(graphics, bubbleX, y, bubbleW, bubbleH,
-                ModernTheme.RADIUS_CARD, bubbleColor);
-        // Tail: a short thick diagonal capsule from the bubble edge
-        // toward the avatar (the message comes from this player)
-        float tailY = y + Math.min(bubbleH * 0.5F, ui(20.0F));
-        ModernGraphics.fillLine(graphics, bubbleX + ui(2.5F), tailY - ui(4.0F),
-                bubbleX - ui(TAIL_WIDTH) + ui(2.0F), tailY + ui(3.5F),
-                ui(6.5F), bubbleColor);
-
-        // Sender name with the rank in parentheses inside the bubble,
-        // top-left (a little smaller than the message font)
+        // The line above the bubble: the purple System label of an
+        // announcement, or the clickable reply preview of a reply
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
+        if (layout.aboveH() > 0.0F) {
+            float labelBaseline = y + font.ascent(smallSize);
+            if (layout.system()) {
+                font.draw(graphics, "System", bubbleX, labelBaseline, smallSize,
+                        ModernTheme.SYSTEM_LABEL);
+            } else {
+                String preview = "Reply to \"" + message.replyPreview() + "\"";
+                float w = font.width(preview, smallSize);
+                boolean hover = mouseX >= bubbleX && mouseX <= bubbleX + w
+                        && mouseY >= y && mouseY <= y + layout.aboveH();
+                font.draw(graphics, preview, bubbleX, labelBaseline, smallSize,
+                        hover ? ModernTheme.TEXT_DIM : ModernTheme.TEXT_HINT);
+                // The hit area jumps to the message this reply answers
+                this.replyPreviewHits.put(message.replyToId(),
+                        new float[]{bubbleX, y, Math.min(w, bubbleW + ui(30.0F)), layout.aboveH()});
+            }
+        }
+
+        // The bubble itself: own messages carry a light team tint
+        int bubbleColor = layout.system() ? ModernTheme.CARD_BG
+                : layout.right() ? ModernTheme.CARD_BG
+                : ModernButton.blend(ModernTheme.CARD_BG, ClientTeamState.teamColor, 0.22F);
+        if (member && layout.right()) {
+            // Received: the curved tail sweeps out of the right edge and
+            // curls down toward the sender's face on the right
+            float midY = bubbleY + bubbleH * 0.5F;
+            ModernGraphics.fillBubbleTail(graphics, bubbleX, bubbleY, bubbleW, bubbleH,
+                    ModernTheme.RADIUS_CARD, bubbleColor, faceX, midY + ui(TAIL_TIP_DROP),
+                    midY - ui(TAIL_BASE_TOP), midY + ui(TAIL_BASE_BOTTOM), false);
+            FaceRenderer.drawFace(graphics, message.senderId(), message.name(), faceX,
+                    bubbleY + (bubbleH - faceSize) * 0.5F, faceSize, ClientTeamState.teamColor);
+        } else if (member) {
+            // Own: the same curved tail mirrored, growing out of the left
+            // edge and curling down toward the face on the left
+            float midY = bubbleY + bubbleH * 0.5F;
+            float tailTip = faceX + faceSize;
+            ModernGraphics.fillBubbleTail(graphics, bubbleX, bubbleY, bubbleW, bubbleH,
+                    ModernTheme.RADIUS_CARD, bubbleColor, tailTip, midY + ui(TAIL_TIP_DROP),
+                    midY - ui(TAIL_BASE_TOP), midY + ui(TAIL_BASE_BOTTOM), true);
+            FaceRenderer.drawFace(graphics, message.senderId(), message.name(), faceX,
+                    bubbleY + (bubbleH - faceSize) * 0.5F, faceSize, ClientTeamState.teamColor);
+        } else {
+            // System: a plain bubble, no face and no tail
+            ModernGraphics.fillRoundRect(graphics, bubbleX, bubbleY, bubbleW, bubbleH,
+                    ModernTheme.RADIUS_CARD, bubbleColor);
+        }
+
+        // Jump flash: a short accent outline around the target bubble
+        if (message.messageId() == this.highlightMessageId) {
+            float age = (System.currentTimeMillis() - this.highlightTime) / 1600.0F;
+            if (age < 1.0F) {
+                int flash = fadeColor(ModernTheme.ACCENT, 1.0F - age);
+                ModernGraphics.strokeRoundRect(graphics, bubbleX - ui(2.0F), bubbleY - ui(2.0F),
+                        bubbleW + ui(4.0F), bubbleH + ui(4.0F), ModernTheme.RADIUS_CARD + ui(1.0F),
+                        ui(1.6F), flash);
+            } else {
+                this.highlightMessageId = 0L;
+            }
+        }
+
         float textX = bubbleX + ui(BUBBLE_PAD);
-        float nameBaseline = y + ui(BUBBLE_PAD) - ui(1.0F) + font.ascent(smallSize);
-        float nameWidth = font.draw(graphics, message.name(), textX, nameBaseline,
-                smallSize, message.owner() ? ModernTheme.RANK_OWNER : ModernTheme.TEXT);
-        font.draw(graphics, "(" + (message.owner() ? "Owner" : "Member") + ")",
-                textX + nameWidth + ui(4.0F), nameBaseline, smallSize,
-                message.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
+        float lineY = bubbleY + ui(BUBBLE_PAD);
+
+        if (member) {
+            // Sender name with the rank in parentheses inside the bubble
+            // (right bubbles place the pair against their right edge)
+            String rank = "(" + (message.owner() ? "Owner" : "Member") + ")";
+            if (layout.right()) {
+                float rankW = font.width(rank, smallSize);
+                float nameW = font.width(message.name(), smallSize);
+                font.draw(graphics, message.name(),
+                        bubbleX + bubbleW - ui(BUBBLE_PAD) - nameW - ui(2.0F) - rankW,
+                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize, 0xFFFFFFFF);
+                font.draw(graphics, rank, bubbleX + bubbleW - ui(BUBBLE_PAD) - rankW,
+                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize,
+                        message.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
+            } else {
+                float nameEnd = font.draw(graphics, message.name(), textX,
+                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize, 0xFFFFFFFF);
+                font.draw(graphics, rank, nameEnd + ui(2.0F),
+                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize,
+                        message.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
+            }
+            lineY += font.lineHeight(smallSize) + ui(3.0F);
+        }
 
         // The message text under the name
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
-        float lineY = y + ui(BUBBLE_PAD) + font.lineHeight(smallSize) + ui(3.0F);
         for (String line : layout.lines()) {
             font.draw(graphics, line, textX, lineY + font.ascent(fontSize), fontSize,
                     ModernTheme.TEXT);
             lineY += font.lineHeight(fontSize);
         }
+
+        // The unlocked level line of a milestone announcement, with the
+        // level's item icon and its color
+        if (layout.levelW() > 0.0F) {
+            MessageLevels.Level level = message.levelIndex() >= 0
+                    && message.levelIndex() < MessageLevels.LEVELS.length
+                    ? MessageLevels.LEVELS[message.levelIndex()] : null;
+            if (level != null) {
+                lineY += ui(2.0F);
+                float iconSize = ui(12.0F);
+                ItemIcons.draw(graphics, level.icon(), textX,
+                        lineY + (font.lineHeight(fontSize) - iconSize) * 0.5F, iconSize, false);
+                font.draw(graphics, level.name() + " level unlocked!",
+                        textX + iconSize + ui(5.0F), lineY + font.ascent(fontSize),
+                        fontSize, level.color());
+            }
+        }
+
+        // The curved reply arrow in the bottom-right corner of received
+        // member bubbles (never on your own messages or announcements)
+        if (member && layout.right()) {
+            float arrowCenterX = bubbleX + bubbleW - ui(8.0F);
+            float arrowCenterY = bubbleY + bubbleH - ui(7.5F);
+            float[] rect = new float[]{arrowCenterX - ui(REPLY_ARROW) * 0.7F,
+                    arrowCenterY - ui(REPLY_ARROW) * 0.7F, ui(REPLY_ARROW) * 1.4F,
+                    ui(REPLY_ARROW) * 1.4F};
+            boolean hover = inside(rect, mouseX, mouseY);
+            Icons.draw(graphics, Icons.Type.REPLY, arrowCenterX, arrowCenterY,
+                    ui(REPLY_ARROW), hover ? ModernTheme.ACCENT : ModernTheme.TEXT_HINT,
+                    1.6F * this.uiScale);
+            this.replyArrowHits.put(message.messageId(), rect);
+        }
+    }
+
+    /**
+     * The member drawer: four separate action tiles sliding out of the
+     * members sidebar next to the clicked card. Profile works for every
+     * member; Permissions, Kick and Mute need the owner and never apply
+     * to yourself.
+     */
+    private void renderDrawer(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
+        ClientTeamState.Member member = drawerMember();
+        if (member == null) {
+            this.drawerRect = null;
+            this.drawerRowRects.clear();
+            return;
+        }
+        this.drawerAmount = Mth.lerp(0.3F, this.drawerAmount, this.drawerClosing ? 0.0F : 1.0F);
+        float alpha = Mth.clamp(this.drawerAmount, 0.0F, 1.0F);
+        if (alpha < 0.02F) {
+            this.drawerRect = null;
+            this.drawerRowRects.clear();
+            return;
+        }
+
+        // Anchor: right of the members sidebar, vertically centered on
+        // the member's card, always fully inside the panel
+        float sidebarRight = sidebarX() + sidebarWidth();
+        float panelH = ui(DRAWER_PAD * 2.0F + DRAWER_ROW_H * 4.0F + DRAWER_GAP * 3.0F);
+        float panelW = ui(DRAWER_W);
+        float panelX = Math.min(sidebarRight + ui(8.0F),
+                this.panelX + this.panelWidth - panelW - ui(12.0F));
+        float cardY = this.panelY + ui(TOP) + ui(5.0F) + ui(MEMBER_ROW) * 0.5F
+                - this.memberScroll;
+        for (ClientTeamState.Member candidate : ClientTeamState.MEMBERS) {
+            if (candidate.id() != null && candidate.id().equals(member.id())) {
+                break;
+            }
+            cardY += ui(MEMBER_ROW) + ui(MEMBER_SPACING);
+        }
+        float panelY = Math.clamp(cardY - panelH * 0.5F,
+                this.panelY + ui(TOP) + ui(4.0F),
+                this.panelY + this.panelHeight - panelH - ui(60.0F));
+
+        float slide = (1.0F - alpha) * ui(26.0F);
+        graphics.pose().pushPose();
+        graphics.pose().translate(-slide, 0.0F, 0.0F);
+
+        ModernGraphics.fillRoundRect(graphics, panelX, panelY, panelW, panelH,
+                ModernTheme.RADIUS_CARD, fadeColor(ModernTheme.PANEL_BG, alpha));
+        ModernGraphics.strokeRoundRect(graphics, panelX + ui(1.0F), panelY + ui(1.0F),
+                panelW - ui(2.0F), panelH - ui(2.0F), ModernTheme.RADIUS_CARD - 1.0F,
+                ui(1.0F), fadeColor(ModernTheme.STROKE, alpha));
+
+        boolean self = isSelf(member.id());
+        boolean canModerate = ClientTeamState.isOwner && !self;
+        record RowSpec(Icons.Type icon, String caption, boolean enabled, int color) {
+        }
+        List<RowSpec> rows = List.of(
+                new RowSpec(Icons.Type.PERSON, "Profile", true, ModernTheme.TEXT),
+                new RowSpec(Icons.Type.CROWN, "Permissions", ClientTeamState.isOwner, ModernTheme.TEXT),
+                new RowSpec(Icons.Type.EXIT, "Kick", canModerate, ModernTheme.RED),
+                new RowSpec(member.muted() ? Icons.Type.SPEAKER : Icons.Type.MUTE,
+                        member.muted() ? "Unmute" : "Mute", canModerate, ModernTheme.TEXT));
+
+        float rowX = panelX + ui(DRAWER_PAD);
+        float rowW = panelW - ui(DRAWER_PAD * 2.0F);
+        float rowY = panelY + ui(DRAWER_PAD);
+        this.drawerRowRects.clear();
+        for (RowSpec row : rows) {
+            float[] rect = new float[]{rowX, rowY, rowW, ui(DRAWER_ROW_H)};
+            this.drawerRowRects.add(rect);
+            boolean hover = row.enabled() && alpha > 0.85F && inside(rect, mouseX, mouseY);
+            int background = row.enabled()
+                    ? ModernButton.blend(ModernTheme.BUTTON_BG, ModernTheme.BUTTON_BG_HOVER,
+                    hover ? 1.0F : 0.0F)
+                    : 0xFF20232B;
+            ModernGraphics.fillRoundRect(graphics, rowX, rowY, rowW, ui(DRAWER_ROW_H),
+                    ModernTheme.RADIUS_BUTTON, fadeColor(background, alpha));
+            if (!row.enabled()) {
+                ModernGraphics.strokeRoundRect(graphics, rowX + 0.5F, rowY + 0.5F,
+                        rowW - 1.0F, ui(DRAWER_ROW_H) - 1.0F, ModernTheme.RADIUS_BUTTON - 0.5F,
+                        1.0F, fadeColor(ModernTheme.STROKE, alpha));
+            }
+            float iconSize = Math.min(ui(DRAWER_ROW_H) * 0.42F, 13.0F * this.uiScale);
+            int iconColor = row.enabled() ? row.color() : (row.color() & 0x60FFFFFF);
+            Icons.draw(graphics, row.icon(), rowX + ui(11.0F), rowY + ui(DRAWER_ROW_H) * 0.5F,
+                    iconSize, fadeColor(iconColor, alpha), 1.5F * this.uiScale);
+            float captionSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
+            font.draw(graphics, row.caption(), rowX + ui(24.0F),
+                    rowY + ui(DRAWER_ROW_H) * 0.5F + font.ascent(captionSize) * 0.5F,
+                    captionSize, fadeColor(row.enabled()
+                            ? (hover ? ModernTheme.TEXT : ModernTheme.TEXT_DIM)
+                            : ModernTheme.TEXT_HINT, alpha));
+            rowY += ui(DRAWER_ROW_H) + ui(DRAWER_GAP);
+        }
+        graphics.pose().popPose();
+
+        this.drawerRect = new float[]{panelX, panelY, panelW, panelH};
+    }
+
+    /**
+     * The reply bar floating above the input while reply mode is active:
+     * "Replying to ..." with an X to cancel.
+     */
+    private void renderReplyBar(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
+        if (this.replyTarget == null) {
+            this.replyCancelRect = null;
+            return;
+        }
+        float barX = chatLeft();
+        float barW = chatWidth();
+        float barY = this.panelY + this.panelHeight - ui(44.0F) - ui(24.0F);
+        float barH = ui(20.0F);
+
+        ModernGraphics.fillRoundRect(graphics, barX, barY, barW, barH,
+                ModernTheme.RADIUS_FIELD, ModernTheme.INPUT_BG);
+        ModernGraphics.strokeRoundRect(graphics, barX + 0.5F, barY + 0.5F, barW - 1.0F,
+                barH - 1.0F, ModernTheme.RADIUS_FIELD - 0.5F, ui(1.0F),
+                ModernButton.blend(ModernTheme.STROKE, ModernTheme.ACCENT, 0.5F));
+
+        float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
+        String label = "Replying to \"" + this.replyTarget.name() + "\"";
+        Icons.draw(graphics, Icons.Type.REPLY, barX + ui(11.0F), barY + barH * 0.5F,
+                ui(9.0F), ModernTheme.ACCENT, 1.4F * this.uiScale);
+        font.draw(graphics, label, barX + ui(19.0F), barY + barH * 0.5F
+                + font.ascent(smallSize) * 0.5F, smallSize, ModernTheme.TEXT_DIM);
+
+        // The X that cancels reply mode
+        float cancelX = barX + barW - ui(16.0F);
+        float cancelCy = barY + barH * 0.5F;
+        float[] rect = new float[]{cancelX - ui(9.0F), barY, ui(18.0F), barH};
+        boolean hover = inside(rect, mouseX, mouseY);
+        ModernGraphics.fillCircle(graphics, cancelX, cancelCy, ui(7.0F),
+                hover ? ModernTheme.BUTTON_BG_HOVER : ModernTheme.BUTTON_BG);
+        Icons.draw(graphics, Icons.Type.CROSS, cancelX, cancelCy, ui(8.0F),
+                hover ? ModernTheme.TEXT : ModernTheme.TEXT_DIM, 1.5F * this.uiScale);
+        this.replyCancelRect = rect;
     }
 
     private void renderRequestsBadge(GuiGraphics graphics, ModernFont font, float x, float y) {
@@ -512,9 +1089,20 @@ public class TeamChatScreen extends EliteScreen {
                 ModernTheme.fs(ModernTheme.FONT_SMALL), 0xFFFFFFFF);
     }
 
+    private static int fadeColor(int color, float alpha) {
+        int target = Math.round(Mth.clamp(alpha, 0.0F, 1.0F) * 255.0F) & 0xFF;
+        return (target << 24) | (color & 0x00FFFFFF);
+    }
+
     @Override
     public void onDataUpdated() {
         super.rebuild();
+        // The member the drawer points at may have left the team
+        if (this.drawerMemberId != null && drawerMember() == null) {
+            this.drawerMemberId = null;
+            this.drawerClosing = false;
+            this.drawerAmount = 0.0F;
+        }
         String status = ClientTeamState.status;
         if (!status.isEmpty()) {
             showStatus(status, ModernTheme.TEXT_DIM);
@@ -528,6 +1116,10 @@ public class TeamChatScreen extends EliteScreen {
                 sendMessage();
                 return true;
             }
+        }
+        if (keyCode == 256 && this.replyTarget != null) { // ESC cancels reply mode
+            this.replyTarget = null;
+            return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }

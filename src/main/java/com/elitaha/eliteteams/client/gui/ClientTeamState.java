@@ -1,5 +1,6 @@
 package com.elitaha.eliteteams.client.gui;
 
+import com.elitaha.eliteteams.network.TeamChatPayload;
 import com.elitaha.eliteteams.network.TeamDataPayload;
 import com.elitaha.eliteteams.team.TeamMessages;
 
@@ -18,11 +19,13 @@ import java.util.UUID;
  * so the counters run smoothly for every player even without a team.
  */
 public final class ClientTeamState {
-    public record Member(String name, UUID id, boolean owner, boolean online,
-                         long playtimeMillis, long jumps) {
+    public record Member(String name, UUID id, boolean owner, boolean online, boolean muted,
+                         long playtimeMillis, long jumps, int messages) {
     }
 
-    public record Message(String name, UUID id, boolean owner, String text) {
+    public record Message(long messageId, String name, UUID senderId, boolean owner, String text,
+                          boolean system, int levelIndex, long replyToId, String replyToName,
+                          String replyPreview) {
     }
 
     public record Request(String name, UUID id) {
@@ -77,10 +80,12 @@ public final class ClientTeamState {
             requestsLocked = payload.requestsLocked();
             for (TeamDataPayload.MemberEntry entry : payload.members()) {
                 MEMBERS.add(new Member(entry.name(), entry.id(), entry.owner(), entry.online(),
-                        entry.playtimeMillis(), entry.jumps()));
+                        entry.muted(), entry.playtimeMillis(), entry.jumps(), entry.messages()));
             }
             for (TeamDataPayload.ChatEntry entry : payload.messages()) {
-                MESSAGES.add(new Message(entry.name(), entry.id(), entry.owner(), entry.text()));
+                MESSAGES.add(new Message(entry.messageId(), entry.name(), entry.senderId(),
+                        entry.owner(), entry.text(), entry.system(), entry.levelIndex(),
+                        entry.replyToId(), entry.replyToName(), entry.replyPreview()));
             }
             for (TeamDataPayload.RequestEntry entry : payload.requests()) {
                 REQUESTS.add(new Request(entry.name(), entry.id()));
@@ -99,10 +104,26 @@ public final class ClientTeamState {
         }
     }
 
-    public static void addMessage(String name, UUID id, boolean owner, String text) {
-        MESSAGES.add(new Message(name, id, owner, text));
+    public static void addMessage(TeamChatPayload payload) {
+        MESSAGES.add(new Message(payload.messageId(), payload.senderName(), payload.senderId(),
+                payload.owner(), payload.text(), payload.system(), payload.levelIndex(),
+                payload.replyToId(), payload.replyToName(), payload.replyPreview()));
         if (MESSAGES.size() > TeamMessages.MAX_MESSAGES_PER_TEAM) {
             MESSAGES.remove(0);
+        }
+        if (payload.system()) {
+            return;
+        }
+        // The sender's live message counter grows instantly for everyone
+        // watching (the next snapshot carries the saved value anyway).
+        for (int i = 0; i < MEMBERS.size(); i++) {
+            Member member = MEMBERS.get(i);
+            if (member.id() != null && member.id().equals(payload.senderId())) {
+                MEMBERS.set(i, new Member(member.name(), member.id(), member.owner(),
+                        member.online(), member.muted(), member.playtimeMillis(), member.jumps(),
+                        member.messages() + 1));
+                break;
+            }
         }
     }
 

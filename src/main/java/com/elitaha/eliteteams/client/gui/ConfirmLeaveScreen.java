@@ -42,6 +42,17 @@ public class ConfirmLeaveScreen extends EliteScreen {
     }
 
     @Override
+    protected void init() {
+        super.init();
+        // The dialog scales exactly like the team chat behind it (the
+        // same dynamic UI scale), so it keeps the same proportion of the
+        // chat panel at every window size instead of computing its own.
+        if (this.parent != null) {
+            applyScale(this.parent.uiScale);
+        }
+    }
+
+    @Override
     protected void layout() {
         float y = this.panelY;
         float buttonWidth = ui(130.0F);
@@ -104,9 +115,12 @@ public class ConfirmLeaveScreen extends EliteScreen {
         this.openAmount = Mth.lerp(0.25F, this.openAmount, this.closing ? 0.0F : 1.0F);
         float alpha = easeOut(Mth.clamp(this.openAmount, 0.0F, 1.0F));
 
-        // The team chat stays visible behind the dim
+        // The team chat stays visible behind the dim, rendered with its
+        // own dynamic scale
         if (this.parent != null) {
+            ModernTheme.setScale(this.parent.uiScale);
             this.parent.render(graphics, mouseX, mouseY, partialTick);
+            ModernTheme.setScale(this.uiScale);
         }
         int dimAlpha = Math.round(0x66 * alpha) & 0xFF;
         if (dimAlpha > 1) {
@@ -128,9 +142,10 @@ public class ConfirmLeaveScreen extends EliteScreen {
         ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
                 this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
                 fade(ModernTheme.PANEL_BG, alpha));
-        ModernGraphics.strokeRoundRect(graphics, this.panelX + 1.0F, this.panelY + 1.0F,
-                this.panelWidth - 2.0F, this.panelHeight - 2.0F,
-                ModernTheme.RADIUS_PANEL - 1.0F, 1.5F, fade(ModernTheme.STROKE, alpha));
+        // Border thickness tied to the dynamic UI scale, like every panel
+        ModernGraphics.strokeRoundRect(graphics, this.panelX + ui(1.0F), this.panelY + ui(1.0F),
+                this.panelWidth - ui(2.0F), this.panelHeight - ui(2.0F),
+                ModernTheme.RADIUS_PANEL - 1.0F, ui(1.5F), fade(ModernTheme.STROKE, alpha));
 
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
