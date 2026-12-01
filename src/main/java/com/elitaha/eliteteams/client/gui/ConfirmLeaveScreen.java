@@ -122,6 +122,11 @@ public class ConfirmLeaveScreen extends EliteScreen {
             this.parent.render(graphics, mouseX, mouseY, partialTick);
             ModernTheme.setScale(this.uiScale);
         }
+        // Vanilla layered menu blur: the chat behind the dialog softens
+        // exactly like screens stacked over the pause menu in vanilla
+        if (this.minecraft != null && this.minecraft.level != null) {
+            renderBlurredBackground(partialTick);
+        }
         int dimAlpha = Math.round(0x66 * alpha) & 0xFF;
         if (dimAlpha > 1) {
             graphics.fill(0, 0, this.width, this.height, dimAlpha << 24);
@@ -139,13 +144,15 @@ public class ConfirmLeaveScreen extends EliteScreen {
         graphics.pose().scale(scale, scale, 1.0F);
         graphics.pose().translate(-cx, -cy, 0.0F);
 
+        // The small warning panel with a soft shadow instead of a hard
+        // outline: five stacked translucent rounded layers fade outward,
+        // giving the dialog a professional floating depth
+        ModernGraphics.fillShadow(graphics, this.panelX, this.panelY,
+                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
+                fade(0x59000000, alpha), ui(6.0F), ui(1.5F));
         ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
                 this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
                 fade(ModernTheme.PANEL_BG, alpha));
-        // Border thickness tied to the dynamic UI scale, like every panel
-        ModernGraphics.strokeRoundRect(graphics, this.panelX + ui(1.0F), this.panelY + ui(1.0F),
-                this.panelWidth - ui(2.0F), this.panelHeight - ui(2.0F),
-                ModernTheme.RADIUS_PANEL - 1.0F, ui(1.5F), fade(ModernTheme.STROKE, alpha));
 
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);

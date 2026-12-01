@@ -188,6 +188,35 @@ public final class ModernGraphics {
     }
 
     /**
+     * Draws a soft drop shadow behind a panel: five stacked translucent
+     * rounded layers that grow outward and fade away, replacing a hard
+     * outline with a smooth professional depth effect. The given color
+     * (typically a translucent black) defines the peak opacity right at
+     * the panel edge; each layer is slightly shifted down so the light
+     * reads as coming from above.
+     */
+    public static void fillShadow(GuiGraphics graphics, float x, float y, float w, float h,
+                                  float radius, int color, float spread, float yOffset) {
+        int layers = 5;
+        float step = Math.max(spread, 1.0F) / layers;
+        float peak = (color >>> 24) / 255.0F;
+        if (peak <= 0.001F) {
+            return;
+        }
+        // Per-layer opacity chosen so the stacked layers reach the
+        // requested peak at the panel edge and fade smoothly outward
+        double layerAlpha = 1.0 - Math.pow(1.0 - peak, 1.0 / layers);
+        int rgb = color & 0x00FFFFFF;
+        for (int i = 1; i <= layers; i++) {
+            float grow = step * i;
+            int alpha = Math.round((float) layerAlpha * 255.0F) & 0xFF;
+            fillRoundRect(graphics, x - grow, y - grow + yOffset * (i / (float) layers),
+                    w + 2.0F * grow, h + 2.0F * grow, radius + grow,
+                    (alpha << 24) | rgb);
+        }
+    }
+
+    /**
      * Restores the default crisp filtering on a texture after a linear
      * filtered draw, so every other UI (and the player model itself)
      * keeps rendering exactly like vanilla.
@@ -200,15 +229,16 @@ public final class ModernGraphics {
 
     /**
      * Fills a chat bubble body with its tail as one continuous shape:
-     * the union SDF of the rounded rectangle and the curved tail wedge
-     * is evaluated in a single draw call, so the tail grows seamlessly
-     * out of the bubble edge with the exact same translucency (no overlap
-     * darkening, no hairline seam). The tail base (TailA/TailB) sits on
-     * the bubble edge - asymmetric, with the top base point placed high
-     * and the bottom base point near the vertical middle - and the tip
-     * (TailC) drops below the middle toward the sender's face, while the
-     * shader carves the lower edge into a concave curve: a classic
-     * messenger tail instead of a straight arrowhead wedge.
+     * the rounded rectangle and the curved tail are blended in a single
+     * smooth union evaluated in one draw call, so the tail grows
+     * seamlessly out of the bubble edge with the exact same
+     * translucency (no overlap darkening, no hairline seam). The tail
+     * is a classic messenger tail: a slim wedge whose base sits on the
+     * bubble edge (TailA above the middle, TailB just under it) and
+     * whose tip (TailC) points toward the sender's face, with a
+     * concave lower edge, a fully rounded tip and a notch-free smooth
+     * junction into the body. The distance fields are mathematically
+     * exact (no square roots of negative numbers anywhere).
      *
      * @param tailLeft true when the tail grows out of the left edge (tip
      *                 further left), false for the right edge

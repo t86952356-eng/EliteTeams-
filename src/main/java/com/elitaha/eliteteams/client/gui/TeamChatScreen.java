@@ -14,6 +14,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
@@ -28,31 +30,38 @@ import java.util.UUID;
  * member with a big framed square face outlined in the rank color, the
  * presence dot, the white name with the rank in parentheses directly
  * above the lifetime playtime and jump count, and a bottom navigation
- * bar with Profile, Settings (glow ink sac) and Invite (book and
- * quill)), and the large group chat area on the right.
+ * bar section - a small outlined container holding the Profile,
+ * Settings (glow ink sac) and Invite (book and quill) buttons), and the
+ * large group chat area on the right.
  *
- * The conversation is a real messenger: the messages you send sit on the
- * left with your face at the far edge, every received message (from
- * teammates or the system) sits on the right. Each bubble grows a
- * classic curved messenger tail out of its edge toward the sender's
- * face: an asymmetric wedge whose base sits high on the edge, whose tip
- * drops toward the face and whose lower edge is carved into a concave
- * curve - drawn as one continuous shape with the bubble, so tail and
- * bubble are a single seamless piece. System announcements arrive like
- * a member without a profile: just a bubble from the right with the
- * purple "System" label above it, and milestone announcements render
- * the unlocked chat level with its color and item icon.
+ * The conversation is a real messenger: the messages you send sit on
+ * the RIGHT with your face at the far right edge, every received
+ * message (from teammates or the system) sits on the LEFT with the
+ * sender's face at the far left. Each bubble grows a classic curved
+ * messenger tail out of its edge toward the sender's
+ * face: a slim asymmetric wedge with a concave underside and a fully
+ * rounded tip, blended into the body as one seamless piece. System
+ * announcements arrive like a member without a profile: just a bubble
+ * from the left under the purple "System" label, and milestone
+ * announcements render the unlocked chat level with its color and item
+ * icon.
+ *
+ * The conversation scrolls smoothly (an eased glide toward the scroll
+ * target) and jumps to a replied-to message the same way: pressing a
+ * reply preview glides the view to the original message and flashes it
+ * briefly.
  *
  * Every received member bubble carries a small curved reply arrow in
  * its bottom-right corner: pressing it opens the reply bar above the
- * input ("Replying to ...") with an X to cancel, and the sent reply
- * shows a clickable preview above its bubble that jumps to the original
- * message (which flashes briefly).
+ * input (a feather item, "Replying to ..." and the first words of the
+ * original message) with an X to cancel, and the sent reply shows a
+ * clickable preview above its bubble.
  *
  * Clicking a member card opens the member drawer: four separate action
- * tiles sliding out next to the card - Profile (everyone), Permissions
- * and Kick (owner only) and Mute (owner only, blocks team chat until
- * unmuted).
+ * tiles sliding out next to the card with real Minecraft item icons -
+ * Profile (book, everyone), Permissions (heavy core, owner only),
+ * Kick (barrier, owner only) and Mute (ender pearl, owner only, blocks
+ * team chat until unmuted).
  */
 public class TeamChatScreen extends EliteScreen {
     private static final int WIDTH = 860;
@@ -66,13 +75,14 @@ public class TeamChatScreen extends EliteScreen {
     private static final float CARD_SPACING = 7.0F;
     private static final float FACE_SIZE = 19.0F;
     private static final float MEMBER_FACE_SIZE = 36.0F;
-    // Message bubble geometry: avatar - tail - bubble. The tail is the
-    // classic messenger tail: an asymmetric curved wedge whose base sits
-    // high on the bubble edge and whose tip drops toward the face
+    // Message bubble geometry: face - tail - bubble. The tail is the
+    // classic messenger tail: a slim asymmetric wedge with a concave
+    // underside and a rounded tip that sweeps from the bubble edge down
+    // toward the sender's face
     private static final float TAIL_WIDTH = 7.0F;
-    private static final float TAIL_BASE_TOP = 6.5F;
-    private static final float TAIL_BASE_BOTTOM = 2.5F;
-    private static final float TAIL_TIP_DROP = 5.5F;
+    private static final float TAIL_BASE_TOP = 5.0F;
+    private static final float TAIL_BASE_BOTTOM = 2.0F;
+    private static final float TAIL_TIP_DROP = 5.0F;
     private static final float BUBBLE_PAD = 9.0F;
     private static final int MAX_LINES_PER_MESSAGE = 13;
     // The curved reply arrow inside received bubbles
@@ -82,14 +92,21 @@ public class TeamChatScreen extends EliteScreen {
     private static final float DRAWER_ROW_H = 34.0F;
     private static final float DRAWER_GAP = 5.0F;
     private static final float DRAWER_PAD = 8.0F;
+    // The outlined navigation bar container at the bottom of the
+    // members section
+    private static final float NAV_PAD = 5.0F;
 
     private ModernEditBox input;
     private float chatScroll;
+    private float chatTargetScroll;
     private boolean followBottom = true;
+    private boolean snapScroll = true;
     private float memberScroll;
+    private float memberTargetScroll;
 
-    // Reply state: the message being answered (null = normal mode)
-    private record ReplyTarget(long messageId, String name) {
+    // Reply state: the message being answered (null = normal mode),
+    // keeping a short preview of its text for the reply bar
+    private record ReplyTarget(long messageId, String name, String preview) {
     }
 
     private ReplyTarget replyTarget;
@@ -131,11 +148,11 @@ public class TeamChatScreen extends EliteScreen {
     }
 
     private float navY() {
-        return this.panelY + this.panelHeight - ui(12.0F) - ui(NAV_HEIGHT);
+        return this.panelY + this.panelHeight - ui(12.0F) - ui(NAV_PAD) - ui(NAV_HEIGHT);
     }
 
     private float sidebarBottom() {
-        return navY() - ui(10.0F);
+        return navY() - ui(NAV_PAD) - ui(9.0F);
     }
 
     private float chatLeft() {
@@ -148,6 +165,14 @@ public class TeamChatScreen extends EliteScreen {
 
     private float chatBottom() {
         return this.panelY + this.panelHeight - ui(52.0F);
+    }
+
+    /**
+     * The exact width of the message input box (the reply bar copies
+     * it, so both rectangles line up perfectly).
+     */
+    private float inputWidth() {
+        return chatWidth() - ui(38.0F) - ui(6.0F);
     }
 
     @Override
@@ -174,7 +199,7 @@ public class TeamChatScreen extends EliteScreen {
         // Chat input row
         float inputY = y + this.panelHeight - ui(44.0F);
         float sendWidth = ui(38.0F);
-        float inputWidth = chatWidth() - sendWidth - ui(6.0F);
+        float inputWidth = inputWidth();
         this.input = new ModernEditBox(Math.round(chatLeft()), Math.round(inputY),
                 Math.round(inputWidth), Math.round(ui(32.0F)))
                 .hint(selfMuted() ? "You are muted in this team" : "Type a message...")
@@ -190,23 +215,25 @@ public class TeamChatScreen extends EliteScreen {
                 .icon(Icons.Type.SEND));
 
         // Bottom navigation of the members section: Profile, Settings,
-        // Invite - three compact buttons that never cross the section line.
-        // Settings carries the glow ink sac item and Invite the book and
-        // quill item, exactly like the real vanilla item sprites.
-        float navW = (sidebarWidth() - ui(12.0F)) / 3.0F;
-        float navGap = ui(6.0F);
+        // Invite - three compact buttons inside the small outlined
+        // navigation bar container. Settings carries the glow ink sac
+        // item and Invite the book and quill item, exactly like the real
+        // vanilla item sprites.
+        float navGap = ui(4.0F);
+        float navW = (sidebarWidth() - ui(NAV_PAD) * 2.0F - navGap * 2.0F) / 3.0F;
+        float navX = sidebarX() + ui(NAV_PAD);
         this.addRenderableWidget(NavButton.profileButton(
-                Math.round(sidebarX()), Math.round(navY()),
+                Math.round(navX), Math.round(navY()),
                 Math.round(navW), Math.round(ui(NAV_HEIGHT)),
                 button -> openProfile()));
         NavButton settingsButton = new NavButton(
-                Math.round(sidebarX() + navW + navGap), Math.round(navY()),
+                Math.round(navX + navW + navGap), Math.round(navY()),
                 Math.round(navW), Math.round(ui(NAV_HEIGHT)),
                 ItemIcons.GLOW_INK_SAC, "Settings", button -> openSettings());
         settingsButton.active = ClientTeamState.isOwner;
         this.addRenderableWidget(settingsButton);
         NavButton inviteButton = new NavButton(
-                Math.round(sidebarX() + (navW + navGap) * 2.0F), Math.round(navY()),
+                Math.round(navX + (navW + navGap) * 2.0F), Math.round(navY()),
                 Math.round(navW), Math.round(ui(NAV_HEIGHT)),
                 ItemIcons.BOOK_AND_QUILL, "Invite", button -> openInvite());
         inviteButton.active = ClientTeamState.isOwner;
@@ -294,10 +321,12 @@ public class TeamChatScreen extends EliteScreen {
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
         // Bubbles of received member messages reserve room for the reply
-        // arrow in their bottom-right corner
+        // arrow in their bottom-right corner. Own messages sit on the
+        // right of the conversation, everything received (members and
+        // system announcements) on the left.
         boolean system = message.system();
-        boolean right = system || !isSelf(message.senderId());
-        float arrowRoom = !system && right ? ui(REPLY_ARROW) + ui(3.0F) : 0.0F;
+        boolean right = isSelf(message.senderId());
+        float arrowRoom = !system && !right ? ui(REPLY_ARROW) + ui(3.0F) : 0.0F;
         float availableText = chatWidth() - ui(FACE_SIZE) - ui(TAIL_WIDTH)
                 - ui(BUBBLE_PAD) * 2.0F - arrowRoom - ui(2.0F);
         List<String> lines = font.splitLines(message.text(), availableText, fontSize);
@@ -370,8 +399,11 @@ public class TeamChatScreen extends EliteScreen {
             ModernFont font = ModernFont.get();
             float viewHeight = bottom - top;
             float maxScroll = Math.max(0.0F, chatContentHeight(font) - viewHeight);
-            this.chatScroll = Math.clamp(this.chatScroll - (float) scrollY * ui(22.0F), 0.0F, maxScroll);
-            this.followBottom = maxScroll <= 0.0F || this.chatScroll >= maxScroll - 1.0F;
+            // The wheel moves the scroll target; the view glides toward
+            // it smoothly every frame (smooth scrolling)
+            this.chatTargetScroll = Math.clamp(this.chatTargetScroll - (float) scrollY * ui(34.0F),
+                    0.0F, maxScroll);
+            this.followBottom = maxScroll <= 0.0F || this.chatTargetScroll >= maxScroll - 1.0F;
             return true;
         }
         float sidebarRight = sidebarX() + sidebarWidth();
@@ -381,8 +413,8 @@ public class TeamChatScreen extends EliteScreen {
             float contentHeight = ClientTeamState.MEMBERS.size()
                     * (ui(MEMBER_ROW) + ui(MEMBER_SPACING)) - ui(MEMBER_SPACING);
             float maxScroll = Math.max(0.0F, contentHeight - viewHeight);
-            this.memberScroll = Math.clamp(this.memberScroll - (float) scrollY * ui(22.0F),
-                    0.0F, maxScroll);
+            this.memberTargetScroll = Math.clamp(
+                    this.memberTargetScroll - (float) scrollY * ui(22.0F), 0.0F, maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -466,12 +498,41 @@ public class TeamChatScreen extends EliteScreen {
         if (message == null || message.system()) {
             return;
         }
-        this.replyTarget = new ReplyTarget(messageId, message.name());
+        this.replyTarget = new ReplyTarget(messageId, message.name(), previewOf(message.text()));
     }
 
     /**
-     * Scrolls the conversation to the message a reply points at and
-     * flashes it for a moment.
+     * The first words of a message for the reply bar: at most five
+     * words, with three trailing dots only when the original text
+     * continues beyond them.
+     */
+    private static String previewOf(String text) {
+        if (text == null) {
+            return "";
+        }
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) {
+            return "";
+        }
+        String[] words = trimmed.split("\\s+");
+        int count = Math.min(words.length, 5);
+        StringBuilder preview = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            if (i > 0) {
+                preview.append(' ');
+            }
+            preview.append(words[i]);
+        }
+        if (words.length > 5) {
+            preview.append("...");
+        }
+        return preview.toString();
+    }
+
+    /**
+     * Glides the conversation to the message a reply points at and
+     * flashes it for a moment: the scroll target moves to center the
+     * original message and the view animates toward it smoothly.
      */
     private void jumpToMessage(long messageId) {
         ModernFont font = ModernFont.get();
@@ -482,7 +543,7 @@ public class TeamChatScreen extends EliteScreen {
             MessageLayout layout = layoutMessage(font, message);
             if (message.messageId() == messageId) {
                 float maxScroll = Math.max(0.0F, chatContentHeight(font) - viewHeight);
-                this.chatScroll = Math.clamp(cursor + layout.rowH() * 0.5F - viewHeight * 0.5F,
+                this.chatTargetScroll = Math.clamp(cursor + layout.rowH() * 0.5F - viewHeight * 0.5F,
                         0.0F, maxScroll);
                 this.followBottom = false;
                 this.highlightMessageId = messageId;
@@ -649,10 +710,27 @@ public class TeamChatScreen extends EliteScreen {
         ModernGraphics.fillRoundRect(graphics, sidebarX, top, sidebarWidth(), bottom - top,
                 ModernTheme.RADIUS_CARD, ModernTheme.SIDEBAR_BG);
 
+        // The bottom navigation bar section: a small outlined container
+        // that frames the Profile / Settings / Invite buttons as one
+        // navigation bar
+        float navTop = navY() - ui(NAV_PAD);
+        float navH = ui(NAV_HEIGHT) + ui(NAV_PAD) * 2.0F;
+        ModernGraphics.fillRoundRect(graphics, sidebarX, navTop, sidebarWidth(), navH,
+                ModernTheme.RADIUS_CARD, ModernTheme.PANEL_BG);
+        ModernGraphics.strokeRoundRect(graphics, sidebarX + ui(0.75F), navTop + ui(0.75F),
+                sidebarWidth() - ui(1.5F), navH - ui(1.5F), ModernTheme.RADIUS_CARD - 0.75F,
+                ui(1.25F), ModernTheme.STROKE);
+
         float viewHeight = bottom - top;
         float contentHeight = ClientTeamState.MEMBERS.size()
                 * (ui(MEMBER_ROW) + ui(MEMBER_SPACING)) - ui(MEMBER_SPACING);
         float maxScroll = Math.max(0.0F, contentHeight - viewHeight);
+        this.memberTargetScroll = Math.clamp(this.memberTargetScroll, 0.0F, maxScroll);
+        // Smooth scrolling: the view glides toward the target every frame
+        this.memberScroll = Mth.lerp(0.35F, this.memberScroll, this.memberTargetScroll);
+        if (Math.abs(this.memberScroll - this.memberTargetScroll) < 0.25F) {
+            this.memberScroll = this.memberTargetScroll;
+        }
         this.memberScroll = Math.clamp(this.memberScroll, 0.0F, maxScroll);
 
         graphics.enableScissor((int) sidebarX, (int) top,
@@ -705,7 +783,9 @@ public class TeamChatScreen extends EliteScreen {
 
         float textX = faceX + faceSize + ui(9.0F);
         float nameSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        float nameBaseline = faceY + font.ascent(nameSize) - ui(1.0F);
+        // The name row sits a little lower so it lines up naturally
+        // with the middle of the face
+        float nameBaseline = faceY + font.ascent(nameSize) + ui(2.5F);
         // White name with the rank in parentheses directly after it
         float nameEnd = font.draw(graphics, member.name(), textX, nameBaseline,
                 nameSize, 0xFFFFFFFF);
@@ -745,7 +825,21 @@ public class TeamChatScreen extends EliteScreen {
         float contentHeight = chatContentHeight(font);
         float maxScroll = Math.max(0.0F, contentHeight - viewHeight);
         if (this.followBottom) {
-            this.chatScroll = maxScroll;
+            this.chatTargetScroll = maxScroll;
+        }
+        this.chatTargetScroll = Math.clamp(this.chatTargetScroll, 0.0F, maxScroll);
+        // The first frame after opening jumps straight to the target (no
+        // opening animation), every later movement glides
+        if (this.snapScroll) {
+            this.chatScroll = this.chatTargetScroll;
+            this.snapScroll = false;
+        }
+        // Smooth scrolling: the wheel and the jump-to-message logic only
+        // move the target, and the visible position glides toward it
+        // with an eased step every frame
+        this.chatScroll = Mth.lerp(0.35F, this.chatScroll, this.chatTargetScroll);
+        if (Math.abs(this.chatScroll - this.chatTargetScroll) < 0.25F) {
+            this.chatScroll = this.chatTargetScroll;
         }
         this.chatScroll = Math.clamp(this.chatScroll, 0.0F, maxScroll);
 
@@ -778,10 +872,11 @@ public class TeamChatScreen extends EliteScreen {
     }
 
     /**
-     * One conversation row. Own messages anchor on the left (face at the
-     * far edge, bubble with a left tail), received messages anchor on
-     * the right, and system messages arrive like a member without a
-     * profile: a bubble from the right under the purple System label.
+     * One conversation row. Own messages anchor on the right (face at
+     * the far right edge, bubble with a right tail), received messages
+     * anchor on the left, and system messages arrive like a member
+     * without a profile: a bubble from the left under the purple System
+     * label.
      */
     private void drawMessageCard(GuiGraphics graphics, ModernFont font, float chatX, float y,
                                  MessageLayout layout, ClientTeamState.Message message,
@@ -794,12 +889,14 @@ public class TeamChatScreen extends EliteScreen {
         float faceX = 0.0F;
         boolean member = !layout.system();
         if (layout.right()) {
-            // Received: the sender's face hugs the right edge, the bubble
-            // sits to its left with the tail pointing right
+            // Own: the face hugs the far right edge, the bubble sits to
+            // its left and the tail points right
             faceX = chatX + chatWidth() - faceSize - ui(2.0F);
             bubbleX = faceX - ui(TAIL_WIDTH) - layout.bubbleW();
         } else {
-            // Own: the face hugs the left edge, the tail points left
+            // Received: the face hugs the far left edge, the bubble sits
+            // to its right and the tail points left; system announcements
+            // align exactly like a received member bubble
             faceX = chatX + ui(2.0F);
             bubbleX = faceX + faceSize + ui(TAIL_WIDTH);
         }
@@ -830,22 +927,24 @@ public class TeamChatScreen extends EliteScreen {
 
         // The bubble itself: own messages carry a light team tint
         int bubbleColor = layout.system() ? ModernTheme.CARD_BG
-                : layout.right() ? ModernTheme.CARD_BG
-                : ModernButton.blend(ModernTheme.CARD_BG, ClientTeamState.teamColor, 0.22F);
+                : layout.right()
+                ? ModernButton.blend(ModernTheme.CARD_BG, ClientTeamState.teamColor, 0.22F)
+                : ModernTheme.CARD_BG;
         if (member && layout.right()) {
-            // Received: the curved tail sweeps out of the right edge and
-            // curls down toward the sender's face on the right
+            // Own (right side): the classic tail grows out of the right
+            // edge and curls down toward the face on the right
             float midY = bubbleY + bubbleH * 0.5F;
+            float tailTip = faceX - ui(0.5F);
             ModernGraphics.fillBubbleTail(graphics, bubbleX, bubbleY, bubbleW, bubbleH,
-                    ModernTheme.RADIUS_CARD, bubbleColor, faceX, midY + ui(TAIL_TIP_DROP),
+                    ModernTheme.RADIUS_CARD, bubbleColor, tailTip, midY + ui(TAIL_TIP_DROP),
                     midY - ui(TAIL_BASE_TOP), midY + ui(TAIL_BASE_BOTTOM), false);
             FaceRenderer.drawFace(graphics, message.senderId(), message.name(), faceX,
                     bubbleY + (bubbleH - faceSize) * 0.5F, faceSize, ClientTeamState.teamColor);
         } else if (member) {
-            // Own: the same curved tail mirrored, growing out of the left
-            // edge and curling down toward the face on the left
+            // Received (left side): the same classic tail mirrored, growing
+            // out of the left edge and curling down toward the face
             float midY = bubbleY + bubbleH * 0.5F;
-            float tailTip = faceX + faceSize;
+            float tailTip = faceX + faceSize + ui(0.5F);
             ModernGraphics.fillBubbleTail(graphics, bubbleX, bubbleY, bubbleW, bubbleH,
                     ModernTheme.RADIUS_CARD, bubbleColor, tailTip, midY + ui(TAIL_TIP_DROP),
                     midY - ui(TAIL_BASE_TOP), midY + ui(TAIL_BASE_BOTTOM), true);
@@ -875,7 +974,7 @@ public class TeamChatScreen extends EliteScreen {
 
         if (member) {
             // Sender name with the rank in parentheses inside the bubble
-            // (right bubbles place the pair against their right edge)
+            // (right-aligned rows place the pair against their right edge)
             String rank = "(" + (message.owner() ? "Owner" : "Member") + ")";
             if (layout.right()) {
                 float rankW = font.width(rank, smallSize);
@@ -921,9 +1020,10 @@ public class TeamChatScreen extends EliteScreen {
             }
         }
 
-        // The curved reply arrow in the bottom-right corner of received
-        // member bubbles (never on your own messages or announcements)
-        if (member && layout.right()) {
+        // The curved reply arrow in the bottom-right (trailing) corner of
+        // received member bubbles (never on your own messages or
+        // announcements)
+        if (member && !layout.right()) {
             float arrowCenterX = bubbleX + bubbleW - ui(8.0F);
             float arrowCenterY = bubbleY + bubbleH - ui(7.5F);
             float[] rect = new float[]{arrowCenterX - ui(REPLY_ARROW) * 0.7F,
@@ -939,9 +1039,11 @@ public class TeamChatScreen extends EliteScreen {
 
     /**
      * The member drawer: four separate action tiles sliding out of the
-     * members sidebar next to the clicked card. Profile works for every
-     * member; Permissions, Kick and Mute need the owner and never apply
-     * to yourself.
+     * members sidebar next to the clicked card, each with a real
+     * Minecraft item icon - the book for Profile, the heavy core for
+     * Permissions, the barrier for Kick and the ender pearl for
+     * Mute/Unmute. Profile works for every member; Permissions, Kick and
+     * Mute need the owner and never apply to yourself.
      */
     private void renderDrawer(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         ClientTeamState.Member member = drawerMember();
@@ -975,7 +1077,7 @@ public class TeamChatScreen extends EliteScreen {
         }
         float panelY = Math.clamp(cardY - panelH * 0.5F,
                 this.panelY + ui(TOP) + ui(4.0F),
-                this.panelY + this.panelHeight - panelH - ui(60.0F));
+                this.panelY + this.panelHeight - panelH - ui(74.0F));
 
         float slide = (1.0F - alpha) * ui(26.0F);
         graphics.pose().pushPose();
@@ -989,14 +1091,14 @@ public class TeamChatScreen extends EliteScreen {
 
         boolean self = isSelf(member.id());
         boolean canModerate = ClientTeamState.isOwner && !self;
-        record RowSpec(Icons.Type icon, String caption, boolean enabled, int color) {
+        record RowSpec(ItemStack icon, String caption, boolean enabled) {
         }
         List<RowSpec> rows = List.of(
-                new RowSpec(Icons.Type.PERSON, "Profile", true, ModernTheme.TEXT),
-                new RowSpec(Icons.Type.CROWN, "Permissions", ClientTeamState.isOwner, ModernTheme.TEXT),
-                new RowSpec(Icons.Type.EXIT, "Kick", canModerate, ModernTheme.RED),
-                new RowSpec(member.muted() ? Icons.Type.SPEAKER : Icons.Type.MUTE,
-                        member.muted() ? "Unmute" : "Mute", canModerate, ModernTheme.TEXT));
+                new RowSpec(new ItemStack(Items.BOOK), "Profile", true),
+                new RowSpec(new ItemStack(Items.HEAVY_CORE), "Permissions", ClientTeamState.isOwner),
+                new RowSpec(new ItemStack(Items.BARRIER), "Kick", canModerate),
+                new RowSpec(new ItemStack(Items.ENDER_PEARL),
+                        member.muted() ? "Unmute" : "Mute", canModerate));
 
         float rowX = panelX + ui(DRAWER_PAD);
         float rowW = panelW - ui(DRAWER_PAD * 2.0F);
@@ -1018,9 +1120,11 @@ public class TeamChatScreen extends EliteScreen {
                         1.0F, fadeColor(ModernTheme.STROKE, alpha));
             }
             float iconSize = Math.min(ui(DRAWER_ROW_H) * 0.42F, 13.0F * this.uiScale);
-            int iconColor = row.enabled() ? row.color() : (row.color() & 0x60FFFFFF);
-            Icons.draw(graphics, row.icon(), rowX + ui(11.0F), rowY + ui(DRAWER_ROW_H) * 0.5F,
-                    iconSize, fadeColor(iconColor, alpha), 1.5F * this.uiScale);
+            // Real inventory-style item icon (the heavy core is a 3D block
+            // model, so it needs the item renderer rather than a flat
+            // sprite)
+            ItemIcons.drawItem(graphics, row.icon(), rowX + ui(7.0F),
+                    rowY + (ui(DRAWER_ROW_H) - iconSize) * 0.5F, iconSize, !row.enabled());
             float captionSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
             font.draw(graphics, row.caption(), rowX + ui(24.0F),
                     rowY + ui(DRAWER_ROW_H) * 0.5F + font.ascent(captionSize) * 0.5F,
@@ -1036,7 +1140,9 @@ public class TeamChatScreen extends EliteScreen {
 
     /**
      * The reply bar floating above the input while reply mode is active:
-     * "Replying to ..." with an X to cancel.
+     * a feather item at text size, "Replying to <name>" and the first
+     * words of the original message, with an X to cancel. The bar is
+     * exactly as wide as the message input box so both line up.
      */
     private void renderReplyBar(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         if (this.replyTarget == null) {
@@ -1044,7 +1150,7 @@ public class TeamChatScreen extends EliteScreen {
             return;
         }
         float barX = chatLeft();
-        float barW = chatWidth();
+        float barW = inputWidth();
         float barY = this.panelY + this.panelHeight - ui(44.0F) - ui(24.0F);
         float barH = ui(20.0F);
 
@@ -1055,14 +1161,27 @@ public class TeamChatScreen extends EliteScreen {
                 ModernButton.blend(ModernTheme.STROKE, ModernTheme.ACCENT, 0.5F));
 
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
-        String label = "Replying to \"" + this.replyTarget.name() + "\"";
-        Icons.draw(graphics, Icons.Type.REPLY, barX + ui(11.0F), barY + barH * 0.5F,
-                ui(9.0F), ModernTheme.ACCENT, 1.4F * this.uiScale);
-        font.draw(graphics, label, barX + ui(19.0F), barY + barH * 0.5F
-                + font.ascent(smallSize) * 0.5F, smallSize, ModernTheme.TEXT_DIM);
+        float textBaseline = barY + barH * 0.5F + font.ascent(smallSize) * 0.5F;
+        // The feather item at the same size as the text, baseline-aligned
+        float iconSize = smallSize;
+        ItemIcons.draw(graphics, ItemIcons.FEATHER, barX + ui(10.0F),
+                textBaseline - iconSize, iconSize, false, true);
+        float textX = barX + ui(10.0F) + iconSize + ui(5.0F);
+
+        // Clip the label so a very long name or preview never leaves the
+        // bar (the X button keeps its own clear zone at the right end)
+        float cancelX = barX + barW - ui(16.0F);
+        graphics.enableScissor((int) textX, (int) barY, (int) (cancelX - ui(6.0F)),
+                (int) (barY + barH));
+        float nameEnd = font.draw(graphics, "Replying to \"" + this.replyTarget.name() + "\"",
+                textX, textBaseline, smallSize, ModernTheme.TEXT_DIM);
+        if (!this.replyTarget.preview().isEmpty()) {
+            font.draw(graphics, "(" + this.replyTarget.preview() + ")",
+                    nameEnd + ui(2.0F), textBaseline, smallSize, ModernTheme.TEXT_HINT);
+        }
+        graphics.disableScissor();
 
         // The X that cancels reply mode
-        float cancelX = barX + barW - ui(16.0F);
         float cancelCy = barY + barH * 0.5F;
         float[] rect = new float[]{cancelX - ui(9.0F), barY, ui(18.0F), barH};
         boolean hover = inside(rect, mouseX, mouseY);

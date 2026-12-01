@@ -122,6 +122,13 @@ public abstract class EliteScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // The vanilla menu blur (the exact effect the pause menu uses,
+        // honoring the game's accessibility blurriness option) applied to
+        // everything already drawn this frame: the world behind the menu,
+        // or the parent screen when the menu floats above another one.
+        if (this.minecraft != null && this.minecraft.level != null) {
+            renderBlurredBackground(partialTick);
+        }
         graphics.fill(0, 0, this.width, this.height, ModernTheme.DIM_OVERLAY);
         if (!this.panelless) {
             ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,

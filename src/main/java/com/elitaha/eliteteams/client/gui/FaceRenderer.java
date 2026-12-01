@@ -18,8 +18,9 @@ import java.util.UUID;
  * shader: the face covers the whole frame square with no gaps, the
  * smooth linear upscale keeps the modern look, and the shader discards
  * every pixel outside the rounded shape so no corner ever crosses the
- * frame border drawn on top. The skin texture V axis runs opposite to
- * the screen Y axis inside the shader, so the V range is flipped.
+ * frame border drawn on top. The shader maps the top of the frame to
+ * UVMin and the bottom to UVMax, so the V range is passed in natural
+ * order (top of the face region first) to keep the face upright.
  */
 public final class FaceRenderer {
     private FaceRenderer() {
@@ -56,15 +57,15 @@ public final class FaceRenderer {
             // square: the round-tex shader clips them to the rounded
             // shape, so the enlarged face never leaves the frame and its
             // corners are hidden completely under the rounded clip. The
-            // skin texture V axis runs opposite to the screen Y axis
-            // inside the modern texture shader, so the V range is
-            // flipped: the top of the drawn face samples V = 16/64 and
-            // the bottom samples V = 8/64.
+            // shader samples UVMin at the top of the frame and UVMax at
+            // the bottom, so V runs in natural order: the top of the
+            // drawn face samples the top of the face region (V = 8/64)
+            // and the bottom samples the chin (V = 16/64).
             ModernGraphics.drawTexRoundRect(graphics, skin, x, y, size, size, radius,
-                    8.0F / 64.0F, 16.0F / 64.0F, 16.0F / 64.0F, 8.0F / 64.0F,
+                    8.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 16.0F / 64.0F,
                     0xFFFFFFFF, true);
             ModernGraphics.drawTexRoundRect(graphics, skin, x, y, size, size, radius,
-                    40.0F / 64.0F, 16.0F / 64.0F, 48.0F / 64.0F, 8.0F / 64.0F,
+                    40.0F / 64.0F, 8.0F / 64.0F, 48.0F / 64.0F, 16.0F / 64.0F,
                     0xFFFFFFFF, true);
             // Hand the skin texture back its default crisp filtering so
             // the rest of the game (player list, player models) renders

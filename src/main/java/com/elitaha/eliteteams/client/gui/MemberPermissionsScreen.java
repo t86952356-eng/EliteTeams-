@@ -73,17 +73,24 @@ public class MemberPermissionsScreen extends EliteScreen {
             this.parent.render(graphics, mouseX, mouseY, partialTick);
             ModernTheme.setScale(this.uiScale);
         }
+        // Vanilla layered menu blur: the chat behind the dialog softens
+        // exactly like screens stacked over the pause menu in vanilla
+        if (this.minecraft != null && this.minecraft.level != null) {
+            renderBlurredBackground(partialTick);
+        }
         int dimAlpha = Math.round(0x66 * alpha) & 0xFF;
         if (dimAlpha > 1) {
             graphics.fill(0, 0, this.width, this.height, dimAlpha << 24);
         }
 
+        // The permissions panel with a soft shadow instead of a hard
+        // outline, matching the member profile dialog
+        ModernGraphics.fillShadow(graphics, this.panelX, this.panelY,
+                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
+                fade(0x59000000, alpha), ui(6.0F), ui(1.5F));
         ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
                 this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
                 fade(ModernTheme.PANEL_BG, alpha));
-        ModernGraphics.strokeRoundRect(graphics, this.panelX + ui(1.0F), this.panelY + ui(1.0F),
-                this.panelWidth - ui(2.0F), this.panelHeight - ui(2.0F),
-                ModernTheme.RADIUS_PANEL - 1.0F, ui(1.5F), fade(ModernTheme.STROKE, alpha));
 
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
