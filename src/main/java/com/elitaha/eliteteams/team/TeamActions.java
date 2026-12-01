@@ -467,6 +467,14 @@ public class TeamActions {
         if (message.isEmpty()) {
             return;
         }
+        // In-chat command: writing "Top" or "/Top" (case-insensitive)
+        // asks the system to publish the team's message leaderboard
+        // instead of sending the text as a normal message
+        String lowered = message.toLowerCase(java.util.Locale.ROOT);
+        if (lowered.equals("top") || lowered.equals("/top")) {
+            showTopRanking(team);
+            return;
+        }
         if (message.length() > MAX_MESSAGE_LENGTH) {
             message = message.substring(0, MAX_MESSAGE_LENGTH);
         }
@@ -531,6 +539,25 @@ public class TeamActions {
             }
         }
         return -1;
+    }
+
+    /**
+     * The "Top" command: the system ranks every member of the team by
+     * the number of messages they sent in this team (highest first) and
+     * publishes the ranking into the team conversation as a system
+     * announcement everyone sees.
+     */
+    private static void showTopRanking(Team team) {
+        List<UUID> ranked = new ArrayList<>(team.getMembers());
+        ranked.sort((a, b) -> Integer.compare(team.getMessageCount(b), team.getMessageCount(a)));
+        StringBuilder text = new StringBuilder("Top message ranking:");
+        for (int i = 0; i < ranked.size(); i++) {
+            UUID memberId = ranked.get(i);
+            text.append(i == 0 ? " " : ", ")
+                    .append(i + 1).append(". ").append(team.getMemberName(memberId))
+                    .append(" (").append(team.getMessageCount(memberId)).append(" msgs)");
+        }
+        addSystemMessage(team, text.toString(), -1, true);
     }
 
     private static long parseLong(String text) {

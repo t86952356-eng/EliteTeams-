@@ -127,11 +127,19 @@ public class ConfirmLeaveScreen extends EliteScreen {
         if (this.minecraft != null && this.minecraft.level != null) {
             renderBlurredBackground(partialTick);
         }
+        // Raised z level: everything of this dialog (the dim, the panel,
+        // the widgets) draws above the parent screen's item icons - the
+        // item renderer places them at z=100, and a plain z=0 overlay
+        // would fail the depth test there and let the icons of the member
+        // drawer shine through the dialog
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 200.0F);
         int dimAlpha = Math.round(0x66 * alpha) & 0xFF;
         if (dimAlpha > 1) {
             graphics.fill(0, 0, this.width, this.height, dimAlpha << 24);
         }
         if (alpha < 0.02F) {
+            graphics.pose().popPose();
             return;
         }
 
@@ -144,18 +152,16 @@ public class ConfirmLeaveScreen extends EliteScreen {
         graphics.pose().scale(scale, scale, 1.0F);
         graphics.pose().translate(-cx, -cy, 0.0F);
 
-        // The small warning panel with a soft shadow instead of a hard
-        // outline: five stacked translucent rounded layers fade outward,
-        // giving the dialog a professional floating depth
-        ModernGraphics.fillShadow(graphics, this.panelX, this.panelY,
-                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
-                fade(0x59000000, alpha), ui(6.0F), ui(1.5F));
+        // The small warning panel: a plain borderless surface - no outline
+        // and no shadow, just the floating panel itself over the blurred
+        // chat behind it
         ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
                 this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
                 fade(ModernTheme.PANEL_BG, alpha));
 
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
+        graphics.pose().popPose();
         graphics.pose().popPose();
     }
 

@@ -1,16 +1,15 @@
-# EliteTeams v1.6.2
+# EliteTeams v1.6.3
 
-A polish update for the team messenger: your side of the conversation, a redesigned message tail, smooth scrolling and vanilla menu blur.
+A detail pass on the team messenger: borderless dialogs, an item-icon overlay fix, a new Top chat command and a cleaner header.
 
 ## Changes
 
-- Your own messages now sit on the right side of the team chat and everything you receive (teammates and system announcements) sits on the left, like the messengers you know.
-- The little tail between a message bubble and the sender's face was redesigned: it is now a slim curved tail with a soft rounded tip, and the faint smudge that used to appear between the bubble and the face is gone completely.
-- Team chat scrolling is now smooth: the wheel glides the conversation instead of jumping, new incoming messages slide in gently, and pressing a reply preview glides the view to the original message before it flashes.
-- Player faces render upright again (the previous update had them flipped upside down).
-- The leave-team warning and the member profile (opened from a member in the list) dropped their hard outlines for a soft professional shadow, and the chat behind them blurs softly like layered vanilla menus.
-- Every EliteTeams menu now blurs the game world behind it, using the exact same blur the vanilla pause menu uses.
-- The Profile / Settings / Invite buttons of the members section sit inside a small outlined navigation bar at the bottom of the list.
-- Member names (with their rank) in the list sit slightly lower, lining up naturally with the face.
-- The reply bar above the message box is now exactly as wide as the message box, shows a feather item at text size, and quotes the first words of the message you are replying to.
-- The member drawer actions use real Minecraft item icons: the book for Profile, the heavy core for Permissions, the barrier for Kick and the ender pearl for Mute.
+- The leave-team warning, the member profile view and the member permissions menu lost their outline and their shadow completely: they are plain borderless panels floating over the blurred chat behind them.
+- Fixed the member drawer's item icons (book, heavy core, barrier, ender pearl) staying visible on top of the menus opened above them: every stacked dialog (and the main menu over the inventory) now draws above the item renderer's z level, so the icons dim and blur properly behind menus like the rest of the screen behind them.
+- The message box is the only field with sharp corners, and its transparent "Type a message..." hint now starts with a paper item drawn at the exact size of the font.
+- The reply bar above the message box is dynamic: it grows with the sentence it quotes (up to the message box width) instead of always spanning the full width.
+- Every Close button moved a little closer to the bottom edge of its panel and now carries the wooden door item as its icon.
+- New team chat command: typing Top or /Top (in any case) makes the system publish the team's message leaderboard into the conversation (1. Name (N msgs), 2. ...).
+- The chat header is cleaner: the team name stands alone in the top corner - the public/private status text and the duplicate lowercase member counter next to it are gone, and the uppercase MEMBERS n/max label under the name is the one counter that stays.
+- The members section navigation bar is now a sharp-cornered outlined strip docked flush between the panel's left border and the section separator - no gaps, no rounded corners - and its three buttons fill it evenly.
+- Disabled buttons (locked by rank or unavailable) no longer draw their white outline frame: they are simply dark and dimmed.

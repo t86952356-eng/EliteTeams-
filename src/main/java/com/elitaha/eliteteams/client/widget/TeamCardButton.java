@@ -92,12 +92,13 @@ public class TeamCardButton extends AbstractWidget {
             drawShine(graphics, x, y, w, h, eased);
         }
 
-        // Border turns into the accent color on hover
-        int borderColor = usable
-                ? ModernButton.blend(ModernTheme.STROKE, this.accent, eased)
-                : (ModernTheme.STROKE & 0x66FFFFFF) | (ModernTheme.STROKE & 0xFF000000);
-        ModernGraphics.strokeRoundRect(graphics, x + 1.0F, y + 1.0F, w - 2.0F, h - 2.0F,
-                ModernTheme.RADIUS_CARD - 1.0F, 1.2F, borderColor);
+        // The border only exists for usable cards (it warms into the accent
+        // color on hover); a disabled card carries no outline frame at all
+        if (usable) {
+            int borderColor = ModernButton.blend(ModernTheme.STROKE, this.accent, eased);
+            ModernGraphics.strokeRoundRect(graphics, x + 1.0F, y + 1.0F, w - 2.0F, h - 2.0F,
+                    ModernTheme.RADIUS_CARD - 1.0F, 1.2F, borderColor);
+        }
 
         // Content, scaled with the card
         ModernFont font = ModernFont.get();

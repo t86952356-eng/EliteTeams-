@@ -76,13 +76,9 @@ public class NavButton extends AbstractWidget {
         int background = this.active
                 ? ModernButton.blend(ModernTheme.BUTTON_BG, ModernTheme.BUTTON_BG_HOVER, this.hoverAmount)
                 : 0xFF20232B;
+        // Inactive buttons are simply dark and dimmed - no outline frame
         ModernGraphics.fillRoundRect(graphics, getX(), getY(), getWidth(), getHeight(),
                 ModernTheme.RADIUS_BUTTON, background);
-        if (!this.active) {
-            ModernGraphics.strokeRoundRect(graphics, getX() + 0.5F, getY() + 0.5F,
-                    getWidth() - 1.0F, getHeight() - 1.0F, ModernTheme.RADIUS_BUTTON - 0.5F,
-                    1.0F, ModernTheme.STROKE);
-        }
 
         float w = getWidth();
         float h = getHeight();

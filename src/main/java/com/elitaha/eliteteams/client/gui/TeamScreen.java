@@ -84,7 +84,13 @@ public class TeamScreen extends EliteScreen {
         if (this.parent != null) {
             this.parent.render(graphics, mouseX, mouseY, partialTick);
         }
+        // Raised z level: the whole menu draws above the item icons of the
+        // screen behind it (the item renderer places them at z=100, which
+        // a plain z=0 dim would fail to cover)
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 200.0F);
         super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.pose().popPose();
     }
 
     @Override

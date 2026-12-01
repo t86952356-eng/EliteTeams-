@@ -23,6 +23,10 @@ public final class ItemIcons {
             ResourceLocation.withDefaultNamespace("textures/item/writable_book.png");
     public static final ResourceLocation FEATHER =
             ResourceLocation.withDefaultNamespace("textures/item/feather.png");
+    public static final ResourceLocation PAPER =
+            ResourceLocation.withDefaultNamespace("textures/item/paper.png");
+    public static final ResourceLocation OAK_DOOR =
+            ResourceLocation.withDefaultNamespace("textures/item/oak_door.png");
 
     /**
      * Draws a vanilla 16x16 item sprite stretched to the given square

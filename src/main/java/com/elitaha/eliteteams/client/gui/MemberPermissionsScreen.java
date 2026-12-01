@@ -1,6 +1,6 @@
 package com.elitaha.eliteteams.client.gui;
 
-import com.elitaha.eliteteams.client.modern.Icons;
+import com.elitaha.eliteteams.client.modern.ItemIcons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
@@ -40,12 +40,14 @@ public class MemberPermissionsScreen extends EliteScreen {
 
     @Override
     protected void layout() {
+        // The Close button sits a little lower (near the panel's bottom
+        // edge) and carries the oak door item as its icon
         this.addRenderableWidget(new ModernButton(
                 Math.round(this.panelX + (this.panelWidth - ui(140.0F)) * 0.5F),
-                Math.round(this.panelY + this.panelHeight - ui(22.0F) - ui(28.0F)),
+                Math.round(this.panelY + this.panelHeight - ui(16.0F) - ui(28.0F)),
                 Math.round(ui(140.0F)), Math.round(ui(28.0F)),
                 Component.literal("Close"), button -> close())
-                .icon(Icons.Type.ARROW_LEFT));
+                .itemIcon(ItemIcons.OAK_DOOR));
     }
 
     private void close() {
@@ -78,22 +80,27 @@ public class MemberPermissionsScreen extends EliteScreen {
         if (this.minecraft != null && this.minecraft.level != null) {
             renderBlurredBackground(partialTick);
         }
+        // Raised z level: everything of this dialog (the dim, the panel,
+        // the widgets) draws above the parent screen's item icons - the
+        // item renderer places them at z=100, and a plain z=0 overlay
+        // would fail the depth test there and let the icons of the member
+        // drawer shine through the dialog
+        graphics.pose().pushPose();
+        graphics.pose().translate(0.0F, 0.0F, 200.0F);
         int dimAlpha = Math.round(0x66 * alpha) & 0xFF;
         if (dimAlpha > 1) {
             graphics.fill(0, 0, this.width, this.height, dimAlpha << 24);
         }
 
-        // The permissions panel with a soft shadow instead of a hard
-        // outline, matching the member profile dialog
-        ModernGraphics.fillShadow(graphics, this.panelX, this.panelY,
-                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
-                fade(0x59000000, alpha), ui(6.0F), ui(1.5F));
+        // The permissions panel: a plain borderless surface - no outline
+        // and no shadow, matching the member profile dialog
         ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
                 this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
                 fade(ModernTheme.PANEL_BG, alpha));
 
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
+        graphics.pose().popPose();
     }
 
     @Override

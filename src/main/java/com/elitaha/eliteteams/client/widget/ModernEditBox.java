@@ -1,5 +1,6 @@
 package com.elitaha.eliteteams.client.widget;
 
+import com.elitaha.eliteteams.client.modern.ItemIcons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
@@ -8,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A modern text field drawn by the smooth EliteTeams renderer. Supports
@@ -20,6 +22,11 @@ public class ModernEditBox extends AbstractWidget {
     private int cursor;
     private int maxLength = 32;
     private Runnable onChange;
+    // Corner radius of the field (the team chat message box uses sharp
+    // corners: 0) and the optional vanilla item sprite drawn before the
+    // hint text (the paper of "Type a message...").
+    private float cornerRadius = ModernTheme.RADIUS_FIELD;
+    private ResourceLocation hintItem;
 
     public ModernEditBox(int x, int y, int width, int height) {
         super(x, y, width, height, Component.empty());
@@ -27,6 +34,16 @@ public class ModernEditBox extends AbstractWidget {
 
     public ModernEditBox hint(String hint) {
         this.hint = hint;
+        return this;
+    }
+
+    public ModernEditBox cornerRadius(float radius) {
+        this.cornerRadius = radius;
+        return this;
+    }
+
+    public ModernEditBox hintItem(ResourceLocation item) {
+        this.hintItem = item;
         return this;
     }
 
@@ -197,18 +214,26 @@ public class ModernEditBox extends AbstractWidget {
         ModernFont font = ModernFont.get();
         int background = this.isHovered() || this.isFocused() ? ModernTheme.INPUT_BG : 0xE61A1D24;
         ModernGraphics.fillRoundRect(graphics, getX(), getY(), getWidth(), getHeight(),
-                ModernTheme.RADIUS_FIELD, background);
+                this.cornerRadius, background);
         float stroke = this.isFocused() ? 1.2F : 1.0F;
         int strokeColor = this.isFocused() ? ModernTheme.STROKE_FOCUS : ModernTheme.STROKE;
         ModernGraphics.strokeRoundRect(graphics, getX() + 0.5F, getY() + 0.5F,
                 getWidth() - 1.0F, getHeight() - 1.0F,
-                ModernTheme.RADIUS_FIELD - 0.5F, stroke, strokeColor);
+                this.cornerRadius - 0.5F, stroke, strokeColor);
 
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
         float baseline = getY() + getHeight() * 0.5F + font.ascent(fontSize) * 0.5F;
         if (this.value.isEmpty()) {
             if (!this.hint.isEmpty()) {
-                font.draw(graphics, this.hint, getX() + 10.0F, baseline,
+                // The optional item sprite (the paper) sits before the
+                // transparent hint text, drawn at the exact size of the font
+                float textX = getX() + 10.0F;
+                if (this.hintItem != null) {
+                    ItemIcons.draw(graphics, this.hintItem, textX, baseline - fontSize,
+                            fontSize, false, true);
+                    textX += fontSize + 5.0F * ModernTheme.scale();
+                }
+                font.draw(graphics, this.hint, textX, baseline,
                         fontSize, ModernTheme.TEXT_HINT);
             }
             return;

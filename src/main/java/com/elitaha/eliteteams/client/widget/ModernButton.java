@@ -1,6 +1,7 @@
 package com.elitaha.eliteteams.client.widget;
 
 import com.elitaha.eliteteams.client.modern.Icons;
+import com.elitaha.eliteteams.client.modern.ItemIcons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
@@ -8,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
 /**
@@ -21,6 +23,7 @@ public class ModernButton extends AbstractWidget {
 
     private final OnPress onPress;
     private Icons.Type icon;
+    private ResourceLocation itemIcon;
     private int backgroundColor = ModernTheme.BUTTON_BG;
     private int backgroundHover = ModernTheme.BUTTON_BG_HOVER;
     private int backgroundPressed = ModernTheme.BUTTON_BG_PRESSED;
@@ -38,6 +41,16 @@ public class ModernButton extends AbstractWidget {
 
     public ModernButton icon(Icons.Type icon) {
         this.icon = icon;
+        return this;
+    }
+
+    /**
+     * Shows a real vanilla item sprite (for example the oak door of the
+     * Close buttons) instead of a line icon, drawn at the size of the
+     * text with a smooth filter.
+     */
+    public ModernButton itemIcon(ResourceLocation icon) {
+        this.itemIcon = icon;
         return this;
     }
 
@@ -101,8 +114,9 @@ public class ModernButton extends AbstractWidget {
         float scaledFontSize = ModernTheme.fs(this.fontSize);
         float textWidth = text.isEmpty() ? 0.0F : font.width(text, scaledFontSize);
         float iconSize = scaledFontSize + 2.0F;
-        float spacing = text.isEmpty() || this.icon == null ? 0.0F : 7.0F * ModernTheme.scale();
-        float totalWidth = textWidth + (this.icon == null ? 0.0F : iconSize + spacing);
+        boolean hasIcon = this.icon != null || this.itemIcon != null;
+        float spacing = text.isEmpty() || !hasIcon ? 0.0F : 7.0F * ModernTheme.scale();
+        float totalWidth = textWidth + (hasIcon ? iconSize + spacing : 0.0F);
         float centerX = getX() + getWidth() * 0.5F;
         float cursorX = centerX - totalWidth * 0.5F;
         float baseline = getY() + getHeight() * 0.5F + font.ascent(scaledFontSize) * 0.5F;
@@ -110,6 +124,13 @@ public class ModernButton extends AbstractWidget {
         if (this.icon != null) {
             Icons.draw(graphics, this.icon, cursorX + iconSize * 0.5F,
                     getY() + getHeight() * 0.5F, iconSize, color, this.iconThickness * ModernTheme.scale());
+            cursorX += iconSize + spacing;
+        } else if (this.itemIcon != null) {
+            // The item sprite is vertically centered on the text body and
+            // drawn a touch larger than the letters, like a real icon
+            float centerY = baseline - font.ascent(scaledFontSize) * 0.5F;
+            ItemIcons.draw(graphics, this.itemIcon, cursorX, centerY - iconSize * 0.5F,
+                    iconSize, !this.active, true);
             cursorX += iconSize + spacing;
         }
         if (!text.isEmpty()) {
