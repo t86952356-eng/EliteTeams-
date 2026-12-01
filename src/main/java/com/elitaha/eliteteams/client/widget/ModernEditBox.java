@@ -27,6 +27,13 @@ public class ModernEditBox extends AbstractWidget {
     // hint text (the paper of "Type a message...").
     private float cornerRadius = ModernTheme.RADIUS_FIELD;
     private ResourceLocation hintItem;
+    // Optional message-box styling: a fixed surface color plus a frame
+    // that lights up in the active color only while the user is actually
+    // writing (focused with content) and rests in the idle color
+    // otherwise - after sending, when the box is empty again
+    private int chatBackground;
+    private int chatIdleStroke;
+    private int chatActiveStroke;
 
     public ModernEditBox(int x, int y, int width, int height) {
         super(x, y, width, height, Component.empty());
@@ -44,6 +51,18 @@ public class ModernEditBox extends AbstractWidget {
 
     public ModernEditBox hintItem(ResourceLocation item) {
         this.hintItem = item;
+        return this;
+    }
+
+    /**
+     * The team chat message box style: a constant surface color and a
+     * frame that is active (orange) only while writing and idle (gray)
+     * when the box is untouched or empty after sending a message.
+     */
+    public ModernEditBox chatStyle(int background, int idleStroke, int activeStroke) {
+        this.chatBackground = background;
+        this.chatIdleStroke = idleStroke;
+        this.chatActiveStroke = activeStroke;
         return this;
     }
 
@@ -212,14 +231,25 @@ public class ModernEditBox extends AbstractWidget {
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         ModernFont font = ModernFont.get();
-        int background = this.isHovered() || this.isFocused() ? ModernTheme.INPUT_BG : 0xE61A1D24;
+        boolean chatStyled = this.chatActiveStroke != 0;
+        // "Writing" = the box is clicked and carries text: the frame is
+        // active only in that state, so it turns gray again the moment a
+        // message is sent (the box clears) or the box loses focus
+        boolean writing = chatStyled && this.isFocused() && !this.value.isEmpty();
+        int background = chatStyled ? this.chatBackground
+                : this.isHovered() || this.isFocused() ? ModernTheme.INPUT_BG : 0xE61A1D24;
         ModernGraphics.fillRoundRect(graphics, getX(), getY(), getWidth(), getHeight(),
                 this.cornerRadius, background);
-        float stroke = this.isFocused() ? 1.2F : 1.0F;
-        int strokeColor = this.isFocused() ? ModernTheme.STROKE_FOCUS : ModernTheme.STROKE;
+        float stroke = writing ? 1.2F : 1.0F;
+        int strokeColor;
+        if (chatStyled) {
+            strokeColor = writing ? this.chatActiveStroke : this.chatIdleStroke;
+        } else {
+            strokeColor = this.isFocused() ? ModernTheme.STROKE_FOCUS : ModernTheme.STROKE;
+        }
         ModernGraphics.strokeRoundRect(graphics, getX() + 0.5F, getY() + 0.5F,
                 getWidth() - 1.0F, getHeight() - 1.0F,
-                this.cornerRadius - 0.5F, stroke, strokeColor);
+                Math.max(this.cornerRadius - 0.5F, 0.0F), stroke, strokeColor);
 
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
         float baseline = getY() + getHeight() * 0.5F + font.ascent(fontSize) * 0.5F;

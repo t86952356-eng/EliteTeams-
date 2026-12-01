@@ -1,15 +1,12 @@
-# EliteTeams v1.6.3
+# EliteTeams v1.6.4
 
-A detail pass on the team messenger: borderless dialogs, an item-icon overlay fix, a new Top chat command and a cleaner header.
+A detail pass on the team messenger: a redesigned message box, framed member avatars, colored system announcements and a smarter Top leaderboard with command suggestions.
 
 ## Changes
 
-- The leave-team warning, the member profile view and the member permissions menu lost their outline and their shadow completely: they are plain borderless panels floating over the blurred chat behind them.
-- Fixed the member drawer's item icons (book, heavy core, barrier, ender pearl) staying visible on top of the menus opened above them: every stacked dialog (and the main menu over the inventory) now draws above the item renderer's z level, so the icons dim and blur properly behind menus like the rest of the screen behind them.
-- The message box is the only field with sharp corners, and its transparent "Type a message..." hint now starts with a paper item drawn at the exact size of the font.
-- The reply bar above the message box is dynamic: it grows with the sentence it quotes (up to the message box width) instead of always spanning the full width.
-- Every Close button moved a little closer to the bottom edge of its panel and now carries the wooden door item as its icon.
-- New team chat command: typing Top or /Top (in any case) makes the system publish the team's message leaderboard into the conversation (1. Name (N msgs), 2. ...).
-- The chat header is cleaner: the team name stands alone in the top corner - the public/private status text and the duplicate lowercase member counter next to it are gone, and the uppercase MEMBERS n/max label under the name is the one counter that stays.
-- The members section navigation bar is now a sharp-cornered outlined strip docked flush between the panel's left border and the section separator - no gaps, no rounded corners - and its three buttons fill it evenly.
-- Disabled buttons (locked by rank or unavailable) no longer draw their white outline frame: they are simply dark and dimmed.
+- The message box got its real design back: a light-black surface with a frame that glows orange only while you are writing and turns gray the moment you send the message (or click elsewhere). A rendering bug that painted the whole box orange when you clicked it was fixed at the root - outlines now hug shapes exactly at every corner, including sharp corners.
+- Member avatars in the team members list are now real framed profile pictures: a decorative frame image with the player's skin face placed on top of it, shrunk so the frame's borders stay visible (the old rounded frame is gone).
+- The members section navigation bar has its own visible footer color now, clearly distinct from its outline.
+- System announcements are colored: the "online" word is green, "kicked" is red, "left" is gray and "joined" is sky blue, so the key fact of every announcement reads at a glance.
+- The Top command leaderboard is vertical now - every rank sits on its own line - with the title reading "Top Message Ranking". The first name is red, the second orange-red, the third purple, and every later rank gray.
+- Typing "/" in the message box (without sending) opens a simple command list above it: every team chat command with a short gray description, and clicking one types the full command into the box instantly. The Top command is listed with its explanation.

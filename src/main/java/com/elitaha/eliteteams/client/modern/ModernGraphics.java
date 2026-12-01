@@ -72,7 +72,8 @@ public final class ModernGraphics {
             graphics.fill((int) x, (int) y, (int) (x + w), (int) (y + h), color);
             return;
         }
-        float r = Math.min(Math.min(radius, w * 0.5F), h * 0.5F);
+        // A negative radius is clamped to a sharp corner
+        float r = Math.max(Math.min(Math.min(radius, w * 0.5F), h * 0.5F), 0.0F);
         Matrix4f matrix = graphics.pose().last().pose();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -97,8 +98,9 @@ public final class ModernGraphics {
             return;
         }
         float half = thickness * 0.5F;
-        float r = Math.min(Math.min(radius, w * 0.5F), h * 0.5F);
-        float innerR = Math.max(r - half, 0.0F);
+        // A negative radius would swallow the outline into a full fill,
+        // so it is clamped to a sharp corner
+        float r = Math.max(Math.min(Math.min(radius, w * 0.5F), h * 0.5F), 0.0F);
         Matrix4f matrix = graphics.pose().last().pose();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -108,10 +110,11 @@ public final class ModernGraphics {
         quad(buffer, matrix, x - half - 1.5F, y - half - 1.5F,
                 x + w + half + 1.5F, y + h + half + 1.5F, color);
         roundStrokeShader.apply();
+        // The spine of the outer boundary: the shader centers the stroke
+        // band on the exact boundary curve of this rect
         roundStrokeShader.safeGetUniform("InnerRect")
-                .set(x + half + innerR, y + half + innerR,
-                        x + w - half - innerR, y + h - half - innerR);
-        roundStrokeShader.safeGetUniform("Radius").set(innerR);
+                .set(x + r, y + r, x + w - r, y + h - r);
+        roundStrokeShader.safeGetUniform("Radius").set(r);
         roundStrokeShader.safeGetUniform("StrokeRadius").set(half);
         BufferUploader.drawWithShader(buffer.buildOrThrow());
         RenderSystem.disableBlend();

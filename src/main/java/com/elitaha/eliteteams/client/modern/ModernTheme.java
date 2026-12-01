@@ -64,6 +64,21 @@ public final class ModernTheme {
     // Section surfaces (the members sidebar sits lighter than the chat area)
     public static final int SIDEBAR_BG = 0xCC333B49;
     public static final int CHAT_AREA_BG = 0x33101319;
+    // The bottom navigation strip of the members section: a visible
+    // blue-gray footer, clearly distinct from its outline
+    public static final int NAVBAR_BG = 0xCC2A3140;
+
+    // The team chat message box: a light black surface (with a hint of
+    // white) carrying an orange frame while writing and a gray one at rest
+    public static final int MESSAGE_INPUT_BG = 0xE62A2D35;
+
+    // Colors of the system announcements inside the team conversation:
+    // the keyword of each event keeps its own color (online green, kick
+    // red, leave gray, join sky) and the Top leaderboard paints its title
+    // and the first three ranked names
+    public static final int TOP_RANK_1 = 0xFFFF4141;
+    public static final int TOP_RANK_2 = 0xFFFF6A3C;
+    public static final int TOP_RANK_3 = 0xFFA872FF;
 
     // Strokes and effects
     public static final int STROKE = 0x38FFFFFF;

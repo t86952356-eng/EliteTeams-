@@ -16,13 +16,20 @@ float aastep(float x) {
 }
 
 void main() {
-    vec2 tl = InnerRect.xy - f_Position;
-    vec2 br = f_Position - InnerRect.zw;
+    // InnerRect is the spine of the OUTER boundary (the stroked rect
+    // shrunk by its corner radius), so the full half extents are the
+    // spine's half extents grown by the radius.
+    vec2 c = (InnerRect.xy + InnerRect.zw) * 0.5;
+    vec2 spineHalf = (InnerRect.zw - InnerRect.xy) * 0.5;
+    vec2 q = abs(f_Position - c) - spineHalf;
 
-    vec2 dis = max(br, tl);
+    // Exact signed distance to the rounded rectangle boundary. The
+    // stroke is the band of pixels within StrokeRadius of the boundary:
+    // an outline hugging the rect at any radius, including zero (sharp
+    // corners), never filling the interior.
+    float sd = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - Radius;
 
-    float v = length(max(vec2(0.0), dis)) - Radius;
-    v = abs(v) - StrokeRadius;
+    float v = abs(sd) - StrokeRadius;
 
     float a = 1.0 - aastep(v);
 

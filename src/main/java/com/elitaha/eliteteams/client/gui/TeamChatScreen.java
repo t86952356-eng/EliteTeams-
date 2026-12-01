@@ -27,12 +27,12 @@ import java.util.UUID;
 /**
  * The main team screen (860 x 440 design units). The window is split in
  * two: a left members section with a lighter background (a card per
- * member with a big framed square face outlined in the rank color, the
+ * member with the decorative frame image carrying the skin face, the
  * presence dot, the white name with the rank in parentheses directly
  * above the lifetime playtime and jump count, and a bottom navigation
- * bar section - a small outlined container holding the Profile,
- * Settings (glow ink sac) and Invite (book and quill) buttons), and the
- * large group chat area on the right.
+ * bar section - a visible sharp-cornered footer strip holding the
+ * Profile, Settings (glow ink sac) and Invite (book and quill)
+ * buttons), and the large group chat area on the right.
  *
  * The conversation is a real messenger: the messages you send sit on
  * the RIGHT with your face at the far right edge, every received
@@ -44,7 +44,10 @@ import java.util.UUID;
  * announcements arrive like a member without a profile: just a bubble
  * from the left under the purple "System" label, and milestone
  * announcements render the unlocked chat level with its color and item
- * icon.
+ * icon. The system text itself is colored: the event keyword of every
+ * announcement (online, kicked, left, joined) keeps its own color, and
+ * the Top leaderboard paints its title and the first three ranked
+ * names.
  *
  * The conversation scrolls smoothly (an eased glide toward the scroll
  * target) and jumps to a replied-to message the same way: pressing a
@@ -56,6 +59,12 @@ import java.util.UUID;
  * input (a feather item, "Replying to ..." and the first words of the
  * original message) with an X to cancel, and the sent reply shows a
  * clickable preview above its bubble.
+ *
+ * The message box is a light-black sharp-cornered field whose frame
+ * lights up orange only while writing (focused with text) and rests
+ * gray otherwise. Typing "/" in it opens the command suggestion panel
+ * above the box: every team chat command with a short gray
+ * description, and clicking a suggestion types the full command.
  *
  * Clicking a member card opens the member drawer: four separate action
  * tiles sliding out next to the card with real Minecraft item icons -
@@ -127,6 +136,20 @@ public class TeamChatScreen extends EliteScreen {
     private final Map<Long, float[]> replyArrowHits = new HashMap<>();
     private final Map<Long, float[]> replyPreviewHits = new HashMap<>();
 
+    // The team chat commands offered as suggestions: typing "/" in the
+    // message box lists them above the input, each with a short gray
+    // description, and clicking one types the full command into the box
+    private record ChatCommand(String label, String description) {
+    }
+
+    private static final List<ChatCommand> CHAT_COMMANDS = List.of(
+            new ChatCommand("/Top", "Show the top members by messages"));
+
+    private record CommandHit(ChatCommand command, float x, float y, float w, float h) {
+    }
+
+    private final List<CommandHit> commandHits = new ArrayList<>();
+
     // Jump-to-message flash
     private long highlightMessageId;
     private long highlightTime;
@@ -197,8 +220,9 @@ public class TeamChatScreen extends EliteScreen {
         }
 
         // Chat input row: the message box is the only field with sharp
-        // corners, and its transparent hint carries the paper item at the
-        // exact size of the font
+        // corners, a light-black surface and a frame that is orange while
+        // writing and gray at rest, and its transparent hint carries the
+        // paper item at the exact size of the font
         float inputY = y + this.panelHeight - ui(44.0F);
         float sendWidth = ui(38.0F);
         float inputWidth = inputWidth();
@@ -206,7 +230,8 @@ public class TeamChatScreen extends EliteScreen {
                 Math.round(inputWidth), Math.round(ui(32.0F)))
                 .hint(selfMuted() ? "You are muted in this team" : "Type a message...")
                 .maxLength(256)
-                .cornerRadius(0.0F);
+                .cornerRadius(0.0F)
+                .chatStyle(ModernTheme.MESSAGE_INPUT_BG, ModernTheme.TEXT_HINT, ModernTheme.ACCENT);
         if (!selfMuted()) {
             chatInput.hintItem(ItemIcons.PAPER);
         }
@@ -340,8 +365,11 @@ public class TeamChatScreen extends EliteScreen {
         float availableText = chatWidth() - ui(FACE_SIZE) - ui(TAIL_WIDTH)
                 - ui(BUBBLE_PAD) * 2.0F - arrowRoom - ui(2.0F);
         List<String> lines = font.splitLines(message.text(), availableText, fontSize);
-        if (lines.size() > MAX_LINES_PER_MESSAGE) {
-            List<String> trimmed = new ArrayList<>(lines.subList(0, MAX_LINES_PER_MESSAGE));
+        // The Top leaderboard is one line per member and reads top to
+        // bottom, so it is allowed to grow beyond the normal bubble cap
+        int lineCap = isTopRanking(message.text()) ? 128 : MAX_LINES_PER_MESSAGE;
+        if (lines.size() > lineCap) {
+            List<String> trimmed = new ArrayList<>(lines.subList(0, lineCap));
             String last = trimmed.get(trimmed.size() - 1);
             while (last.length() > 1 && font.width(last + "...", fontSize) > availableText) {
                 last = last.substring(0, last.length() - 1);
@@ -433,6 +461,17 @@ public class TeamChatScreen extends EliteScreen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
+            // 0. Clicking a command suggestion types the full command
+            // into the message box (the box keeps its focus)
+            for (CommandHit hit : this.commandHits) {
+                if (mouseX >= hit.x() && mouseX <= hit.x() + hit.w()
+                        && mouseY >= hit.y() && mouseY <= hit.y() + hit.h()) {
+                    if (this.input != null) {
+                        this.input.setValue(hit.command().label());
+                    }
+                    return true;
+                }
+            }
             // 1. The member drawer consumes the click first
             if (this.drawerMemberId != null && this.drawerAmount > 0.6F && this.drawerRect != null) {
                 if (inside(this.drawerRect, mouseX, mouseY)) {
@@ -669,6 +708,7 @@ public class TeamChatScreen extends EliteScreen {
         renderChatArea(graphics, font, mouseX, mouseY);
         renderDrawer(graphics, font, mouseX, mouseY);
         renderReplyBar(graphics, font, mouseX, mouseY);
+        renderCommandsPopup(graphics, font, mouseX, mouseY);
         renderRequestsBadge(graphics, font, x, y);
     }
 
@@ -723,18 +763,18 @@ public class TeamChatScreen extends EliteScreen {
         ModernGraphics.fillRoundRect(graphics, sidebarX, top, sidebarWidth(), bottom - top,
                 ModernTheme.RADIUS_CARD, ModernTheme.SIDEBAR_BG);
 
-        // The bottom navigation bar: a sharp-cornered outlined strip
-        // docked between the panel's left border and the section
-        // separator - flush with both, so its left border continues the
-        // panel outline and its right border IS the separator line. It
-        // frames the Profile / Settings / Invite buttons as one
-        // navigation bar.
+        // The bottom navigation bar: a sharp-cornered strip with its own
+        // visible footer color, docked between the panel's left border
+        // and the section separator - flush with both, so its left
+        // border continues the panel outline and its right border IS
+        // the separator line. It frames the Profile / Settings / Invite
+        // buttons as one navigation bar.
         float navTop = navY() - ui(NAV_PAD);
         float navH = ui(NAV_HEIGHT) + ui(NAV_PAD) * 2.0F;
         float barLeft = this.panelX + ui(0.25F);
         float barRight = separatorX() + ui(0.75F);
         ModernGraphics.fillRoundRect(graphics, barLeft, navTop, barRight - barLeft, navH,
-                0.0F, ModernTheme.PANEL_BG);
+                0.0F, ModernTheme.NAVBAR_BG);
         ModernGraphics.strokeRoundRect(graphics, this.panelX + ui(1.0F), navTop,
                 separatorX() - this.panelX - ui(1.0F), navH, 0.0F, ui(1.5F), ModernTheme.STROKE);
 
@@ -775,11 +815,11 @@ public class TeamChatScreen extends EliteScreen {
     }
 
     /**
-     * One member card: the big framed square face outlined in the rank
-     * color with the presence dot on the left, the white name with the
-     * rank in parentheses, and the lifetime playtime (ticking live) and
-     * jump count directly under it. Clicking the card opens the member
-     * drawer.
+     * One member card: the member's profile picture - the decorative
+     * frame image carrying the skin face - with the presence dot on the
+     * left, the white name with the rank in parentheses, and the
+     * lifetime playtime (ticking live) and jump count directly under it.
+     * Clicking the card opens the member drawer.
      */
     private void drawMemberCard(GuiGraphics graphics, ModernFont font, float sidebarX,
                                  float rowY, ClientTeamState.Member member) {
@@ -792,10 +832,11 @@ public class TeamChatScreen extends EliteScreen {
         float faceSize = ui(MEMBER_FACE_SIZE);
         float faceX = sidebarX + ui(9.0F);
         float faceY = rowY + (ui(MEMBER_ROW) - faceSize) * 0.5F;
-        // The face frame follows the member's rank color
-        FaceRenderer.drawFace(graphics, member.id(), member.name(), faceX, faceY,
-                faceSize, ClientTeamState.teamColor,
-                member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
+        // The member's profile picture: the decorative frame image with
+        // the skin face placed on top of it (its own borders stay
+        // visible), replacing the old rounded rank-colored frame
+        FaceRenderer.drawFramedFace(graphics, member.id(), member.name(), faceX, faceY,
+                faceSize, ClientTeamState.teamColor);
         FaceRenderer.drawPresenceDot(graphics, faceX + faceSize, faceY + faceSize, member.online());
 
         float textX = faceX + faceSize + ui(9.0F);
@@ -1012,11 +1053,18 @@ public class TeamChatScreen extends EliteScreen {
             lineY += font.lineHeight(smallSize) + ui(3.0F);
         }
 
-        // The message text under the name
+        // The message text under the name: system announcements paint
+        // their event keywords and leaderboard ranks in color
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
+        boolean ranking = layout.system() && isTopRanking(message.text());
         for (String line : layout.lines()) {
-            font.draw(graphics, line, textX, lineY + font.ascent(fontSize), fontSize,
-                    ModernTheme.TEXT);
+            if (layout.system()) {
+                drawSystemTextLine(graphics, font, line, textX,
+                        lineY + font.ascent(fontSize), fontSize, ranking);
+            } else {
+                font.draw(graphics, line, textX, lineY + font.ascent(fontSize), fontSize,
+                        ModernTheme.TEXT);
+            }
             lineY += font.lineHeight(fontSize);
         }
 
@@ -1051,6 +1099,174 @@ public class TeamChatScreen extends EliteScreen {
                     ui(REPLY_ARROW), hover ? ModernTheme.ACCENT : ModernTheme.TEXT_HINT,
                     1.6F * this.uiScale);
             this.replyArrowHits.put(message.messageId(), rect);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Colored system announcement text
+    // ------------------------------------------------------------------
+
+    /**
+     * The keywords of the system announcements painted in their event
+     * color, so the key fact of every announcement reads at a glance:
+     * "online" green, "kicked" red, "left" gray and "joined" sky.
+     */
+    private static final Map<String, Integer> SYSTEM_KEYWORD_COLORS = Map.of(
+            "online", ModernTheme.GREEN,
+            "kicked", ModernTheme.RED,
+            "left", ModernTheme.TEXT_DIM,
+            "joined", ModernTheme.ACCENT_SKY);
+
+    /**
+     * Whether a system message is the Top leaderboard published by the
+     * Top //top command (its text starts with the fixed English title).
+     */
+    private static boolean isTopRanking(String text) {
+        return text != null && text.startsWith("Top Message Ranking");
+    }
+
+    /**
+     * Draws one line of a system announcement word by word, painting
+     * the event keywords in their color. Leaderboard lines are special:
+     * the title words "Top" and "Message" are sky and "Ranking" gold,
+     * and every ranked member name carries the color of its position
+     * (red, orange and purple for the podium, gray beyond it).
+     */
+    private void drawSystemTextLine(GuiGraphics graphics, ModernFont font, String line,
+                                    float x, float baseline, float fontSize, boolean ranking) {
+        String[] tokens = line.split(" ");
+        if (tokens.length == 0) {
+            return;
+        }
+        int rank = ranking ? leadingRank(tokens[0]) : 0;
+        float spaceWidth = font.width(" ", fontSize);
+        float cursor = x;
+        for (int i = 0; i < tokens.length; i++) {
+            String token = tokens[i];
+            if (token.isEmpty()) {
+                cursor += spaceWidth;
+                continue;
+            }
+            int color = ModernTheme.TEXT;
+            if (rank > 0) {
+                // "N. Name (X msgs)": the position and the count stay dim,
+                // the name itself carries the rank color
+                color = i == 1 ? rankColor(rank) : ModernTheme.TEXT_DIM;
+            } else if (ranking) {
+                color = titleTokenColor(token);
+            } else {
+                Integer keyword = keywordColor(token);
+                if (keyword != null) {
+                    color = keyword;
+                }
+            }
+            cursor = font.draw(graphics, token, cursor, baseline, fontSize, color);
+            cursor += spaceWidth;
+        }
+    }
+
+    /**
+     * The rank number at the start of a leaderboard line like
+     * "3. Name (120 msgs)", or 0 when the line is not a rank entry.
+     */
+    private static int leadingRank(String token) {
+        int dot = token.indexOf('.');
+        if (dot <= 0) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(token.substring(0, dot));
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
+    }
+
+    /**
+     * The color of a leaderboard member by position: the first name is
+     * red, the second orange-red, the third purple, and every later
+     * rank gray.
+     */
+    private static int rankColor(int rank) {
+        return switch (rank) {
+            case 1 -> ModernTheme.TOP_RANK_1;
+            case 2 -> ModernTheme.TOP_RANK_2;
+            case 3 -> ModernTheme.TOP_RANK_3;
+            default -> ModernTheme.TEXT_DIM;
+        };
+    }
+
+    /**
+     * The color of a leaderboard title word: "Top" and "Message" in
+     * sky, "Ranking" (with any punctuation) in gold.
+     */
+    private static int titleTokenColor(String token) {
+        if (token.equals("Top") || token.equals("Message")) {
+            return ModernTheme.ACCENT_SKY;
+        }
+        if (token.startsWith("Ranking")) {
+            return ModernTheme.ACCENT;
+        }
+        return ModernTheme.TEXT;
+    }
+
+    /**
+     * The event color of a keyword token. Matching ignores trailing
+     * punctuation, so "online." still counts as the word "online".
+     */
+    private static Integer keywordColor(String token) {
+        String clean = token.toLowerCase(java.util.Locale.ROOT);
+        while (!clean.isEmpty() && !Character.isLetterOrDigit(clean.charAt(clean.length() - 1))) {
+            clean = clean.substring(0, clean.length() - 1);
+        }
+        return SYSTEM_KEYWORD_COLORS.get(clean);
+    }
+
+    /**
+     * The command suggestion panel above the message box: while the
+     * input text starts with "/", every team chat command is listed
+     * inside a simple translucent panel, each with a short gray
+     * description beside it; clicking a suggestion types the full
+     * command into the message box.
+     */
+    private void renderCommandsPopup(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
+        this.commandHits.clear();
+        if (this.input == null || selfMuted()
+                || !this.input.value().startsWith("/")) {
+            return;
+        }
+        float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
+        float rowH = ui(19.0F);
+        float pad = ui(4.0F);
+        float panelH = rowH * CHAT_COMMANDS.size() + pad * 2.0F;
+        float panelW = inputWidth();
+        float panelX = chatLeft();
+        float inputTop = this.panelY + this.panelHeight - ui(44.0F);
+        // The panel floats above the input, above the reply bar too
+        // when reply mode is active
+        float panelBottom = this.replyTarget != null
+                ? inputTop - ui(24.0F) - ui(4.0F) : inputTop - ui(4.0F);
+        float panelY = panelBottom - panelH;
+
+        ModernGraphics.fillRoundRect(graphics, panelX, panelY, panelW, panelH,
+                0.0F, 0xE61A1D24);
+        ModernGraphics.strokeRoundRect(graphics, panelX + 0.5F, panelY + 0.5F,
+                panelW - 1.0F, panelH - 1.0F, 0.0F, ui(1.0F), ModernTheme.STROKE);
+
+        float rowY = panelY + pad;
+        for (ChatCommand command : CHAT_COMMANDS) {
+            float[] rect = new float[]{panelX + ui(2.0F), rowY, panelW - ui(4.0F), rowH};
+            boolean hover = inside(rect, mouseX, mouseY);
+            if (hover) {
+                ModernGraphics.fillRoundRect(graphics, rect[0], rect[1], rect[2], rect[3],
+                        ModernTheme.RADIUS_SMALL, ModernTheme.BUTTON_BG);
+            }
+            this.commandHits.add(new CommandHit(command, rect[0], rect[1], rect[2], rect[3]));
+            float baseline = rowY + rowH * 0.5F + font.ascent(smallSize) * 0.5F;
+            float labelEnd = font.draw(graphics, command.label(),
+                    panelX + pad + ui(6.0F), baseline, smallSize, ModernTheme.TEXT);
+            font.draw(graphics, command.description(), labelEnd + ui(8.0F),
+                    baseline, smallSize, ModernTheme.TEXT_HINT);
+            rowY += rowH;
         }
     }
 

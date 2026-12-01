@@ -15,14 +15,19 @@ float aastep(float x) {
 }
 
 void main() {
-    vec2 tl = InnerRect.xy - f_Position;
-    vec2 br = f_Position - InnerRect.zw;
+    // InnerRect is the spine of the rounded rect (the rect shrunk by the
+    // corner radius), so the full half extents are the spine's half
+    // extents grown by the radius.
+    vec2 c = (InnerRect.xy + InnerRect.zw) * 0.5;
+    vec2 spineHalf = (InnerRect.zw - InnerRect.xy) * 0.5;
+    vec2 q = abs(f_Position - c) - spineHalf;
 
-    vec2 dis = max(br, tl);
+    // Exact signed distance to the rounded rectangle: negative inside,
+    // zero on the boundary, positive outside. Works for any radius
+    // including zero (sharp corners).
+    float sd = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - Radius;
 
-    float v = length(max(vec2(0.0), dis)) - Radius;
-
-    float a = 1.0 - aastep(v);
+    float a = 1.0 - aastep(sd);
 
     fragColor = f_Color * a;
 }

@@ -544,17 +544,17 @@ public class TeamActions {
     /**
      * The "Top" command: the system ranks every member of the team by
      * the number of messages they sent in this team (highest first) and
-     * publishes the ranking into the team conversation as a system
-     * announcement everyone sees.
+     * publishes the leaderboard into the team conversation as a system
+     * announcement everyone sees. Every rank sits on its own line so the
+     * list reads top to bottom.
      */
     private static void showTopRanking(Team team) {
         List<UUID> ranked = new ArrayList<>(team.getMembers());
         ranked.sort((a, b) -> Integer.compare(team.getMessageCount(b), team.getMessageCount(a)));
-        StringBuilder text = new StringBuilder("Top message ranking:");
+        StringBuilder text = new StringBuilder("Top Message Ranking:");
         for (int i = 0; i < ranked.size(); i++) {
             UUID memberId = ranked.get(i);
-            text.append(i == 0 ? " " : ", ")
-                    .append(i + 1).append(". ").append(team.getMemberName(memberId))
+            text.append('\n').append(i + 1).append(". ").append(team.getMemberName(memberId))
                     .append(" (").append(team.getMessageCount(memberId)).append(" msgs)");
         }
         addSystemMessage(team, text.toString(), -1, true);
