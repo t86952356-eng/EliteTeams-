@@ -256,12 +256,16 @@ public class ModernEditBox extends AbstractWidget {
         if (this.value.isEmpty()) {
             if (!this.hint.isEmpty()) {
                 // The optional item sprite (the paper) sits before the
-                // transparent hint text, drawn at the exact size of the font
-                float textX = getX() + 10.0F;
+                // transparent hint text, slightly enlarged and close to
+                // the field's left edge; the hint text keeps the same
+                // gap to it and moves along with it. Both are drawn
+                // bottom-aligned on the text baseline.
+                float textX = getX() + 6.0F;
                 if (this.hintItem != null) {
-                    ItemIcons.draw(graphics, this.hintItem, textX, baseline - fontSize,
-                            fontSize, false, true);
-                    textX += fontSize + 5.0F * ModernTheme.scale();
+                    float itemSize = fontSize * 1.15F;
+                    ItemIcons.draw(graphics, this.hintItem, textX, baseline - itemSize,
+                            itemSize, false, true);
+                    textX += itemSize + 5.0F * ModernTheme.scale();
                 }
                 font.draw(graphics, this.hint, textX, baseline,
                         fontSize, ModernTheme.TEXT_HINT);

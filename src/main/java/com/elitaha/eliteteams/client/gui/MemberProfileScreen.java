@@ -6,6 +6,7 @@ import com.elitaha.eliteteams.client.modern.ModernGraphics;
 import com.elitaha.eliteteams.client.modern.ModernTheme;
 import com.elitaha.eliteteams.client.widget.ModernButton;
 import com.elitaha.eliteteams.team.MessageLevels;
+import com.elitaha.eliteteams.team.TeamRank;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -13,17 +14,19 @@ import net.minecraft.util.Mth;
 import java.util.UUID;
 
 /**
- * The member profile view (400 x 300 design units), a small floating
+ * The member profile view (400 x 340 design units), a small floating
  * panel above the still-visible team chat (exactly like the leave
- * warning): the member's framed square face with their name beside it,
- * the rank under the name, and their stats below - lifetime playtime
- * ticking live, total jumps, the messages they sent in this team and
- * their current chat level with its color and item icon. Any member of
- * the team can open it.
+ * warning): the member's profile picture in the selected frame design
+ * painted in their rank color, with their name beside it, the rank
+ * under the name, and their stats below - lifetime playtime ticking
+ * live, total jumps, the lifetime death counter (which never resets,
+ * no matter which team the player is in), the messages they sent in
+ * this team and their current chat level with its color and item icon.
+ * Any member of the team can open it.
  */
 public class MemberProfileScreen extends EliteScreen {
     private static final int WIDTH = 400;
-    private static final int HEIGHT = 300;
+    private static final int HEIGHT = 340;
 
     private final TeamChatScreen parent;
     private final UUID memberId;
@@ -140,22 +143,21 @@ public class MemberProfileScreen extends EliteScreen {
         float faceSize = ui(46.0F);
         float faceX = this.panelX + ui(28.0F);
         float faceY = this.panelY + ui(30.0F);
-        FaceRenderer.drawFace(graphics, member.id(), member.name(), faceX, faceY, faceSize,
-                ClientTeamState.teamColor,
-                member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
+        TeamRank rank = member.rank();
+        FaceRenderer.drawFramedFace(graphics, member.id(), member.name(), faceX, faceY, faceSize,
+                ClientTeamState.teamColor, RankStyle.color(rank));
 
         float nameX = faceX + faceSize + ui(14.0F);
         float nameBaseline = faceY + ui(12.0F) + font.ascent(sub);
         font.draw(graphics, member.name(), nameX, nameBaseline, sub, fade(0xFFFFFFFF, alpha));
-        font.draw(graphics, member.owner() ? "(Owner)" : "(Member)",
-                nameX, nameBaseline + font.lineHeight(small) + ui(2.0F), small,
-                fade(member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER, alpha));
+        RankStyle.drawLabel(font, graphics, rank, true, nameX,
+                nameBaseline + font.lineHeight(small) + ui(2.0F), small, alpha);
 
         // Stats card
         float cardX = this.panelX + ui(24.0F);
         float cardY = this.panelY + ui(96.0F);
         float cardW = this.panelWidth - ui(48.0F);
-        float cardH = ui(118.0F);
+        float cardH = ui(140.0F);
         ModernGraphics.fillRoundRect(graphics, cardX, cardY, cardW, cardH,
                 ModernTheme.RADIUS_CARD, fade(ModernTheme.CARD_BG, alpha));
 
@@ -166,10 +168,9 @@ public class MemberProfileScreen extends EliteScreen {
         // Rank
         font.draw(graphics, "Rank", labelX, cardY + ui(12.0F) + font.ascent(text),
                 text, fade(ModernTheme.TEXT_DIM, alpha));
-        String rank = member.owner() ? "Owner" : "Member";
-        font.draw(graphics, rank, valueRight - font.width(rank, text),
-                cardY + ui(12.0F) + font.ascent(text), text,
-                fade(member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER, alpha));
+        RankStyle.drawLabel(font, graphics, rank, false,
+                valueRight - RankStyle.labelWidth(font, rank, false, text),
+                cardY + ui(12.0F) + font.ascent(text), text, alpha);
 
         // Playtime (live)
         font.draw(graphics, "Played", labelX, cardY + ui(12.0F) + rowStep + font.ascent(text),
@@ -186,12 +187,20 @@ public class MemberProfileScreen extends EliteScreen {
                 cardY + ui(12.0F) + rowStep * 2.0F + font.ascent(text), text,
                 fade(ModernTheme.TEXT, alpha));
 
+        // Deaths (lifetime, never resets - team independent)
+        font.draw(graphics, "Deaths", labelX, cardY + ui(12.0F) + rowStep * 3.0F + font.ascent(text),
+                text, fade(ModernTheme.TEXT_DIM, alpha));
+        String deaths = String.valueOf(member.deaths());
+        font.draw(graphics, deaths, valueRight - font.width(deaths, text),
+                cardY + ui(12.0F) + rowStep * 3.0F + font.ascent(text), text,
+                fade(ModernTheme.TEXT, alpha));
+
         // Messages in this team
-        font.draw(graphics, "Messages", labelX, cardY + ui(12.0F) + rowStep * 3.0F + font.ascent(text),
+        font.draw(graphics, "Messages", labelX, cardY + ui(12.0F) + rowStep * 4.0F + font.ascent(text),
                 text, fade(ModernTheme.TEXT_DIM, alpha));
         String messages = member.messages() + " in this team";
         font.draw(graphics, messages, valueRight - font.width(messages, text),
-                cardY + ui(12.0F) + rowStep * 3.0F + font.ascent(text), text,
+                cardY + ui(12.0F) + rowStep * 4.0F + font.ascent(text), text,
                 fade(ModernTheme.TEXT, alpha));
 
         // Current chat level with its color and item icon

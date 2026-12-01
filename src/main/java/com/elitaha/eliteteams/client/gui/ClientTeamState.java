@@ -3,6 +3,7 @@ package com.elitaha.eliteteams.client.gui;
 import com.elitaha.eliteteams.network.TeamChatPayload;
 import com.elitaha.eliteteams.network.TeamDataPayload;
 import com.elitaha.eliteteams.team.TeamMessages;
+import com.elitaha.eliteteams.team.TeamRank;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,12 +21,22 @@ import java.util.UUID;
  */
 public final class ClientTeamState {
     public record Member(String name, UUID id, boolean owner, boolean online, boolean muted,
-                         long playtimeMillis, long jumps, int messages) {
+                         long playtimeMillis, long jumps, long deaths, int messages,
+                         int rankId, boolean blockMessages, boolean canKick, boolean canMute,
+                         boolean canSettings, boolean canAccept, boolean canInvite) {
+
+        public TeamRank rank() {
+            return rankById(rankId, owner);
+        }
     }
 
-    public record Message(long messageId, String name, UUID senderId, boolean owner, String text,
-                          boolean system, int levelIndex, long replyToId, String replyToName,
-                          String replyPreview) {
+    public record Message(long messageId, String name, UUID senderId, boolean owner, int rankId,
+                          String text, boolean system, int levelIndex, long replyToId,
+                          String replyToName, String replyPreview) {
+
+        public TeamRank rank() {
+            return rankById(rankId, owner);
+        }
     }
 
     public record Request(String name, UUID id) {
@@ -56,6 +67,45 @@ public final class ClientTeamState {
 
     private static long snapshotTime = System.currentTimeMillis();
 
+    /**
+     * Resolves a rank id coming from the server; legacy entries without
+     * one (-1) fall back to the old Owner / Member pair.
+     */
+    public static TeamRank rankById(int rankId, boolean owner) {
+        TeamRank rank = TeamRank.byId(rankId);
+        if (rank != null) {
+            return rank;
+        }
+        return owner ? TeamRank.OWNER : TeamRank.MEMBER;
+    }
+
+    /**
+     * The member with the given id from the current snapshot.
+     */
+    public static Member findMember(UUID memberId) {
+        if (memberId == null) {
+            return null;
+        }
+        for (Member member : MEMBERS) {
+            if (memberId.equals(member.id())) {
+                return member;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The local player's own member entry, or null when they are not
+     * listed in the snapshot.
+     */
+    public static Member self() {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (minecraft.player == null) {
+            return null;
+        }
+        return findMember(minecraft.player.getUUID());
+    }
+
     private ClientTeamState() {
     }
 
@@ -80,11 +130,13 @@ public final class ClientTeamState {
             requestsLocked = payload.requestsLocked();
             for (TeamDataPayload.MemberEntry entry : payload.members()) {
                 MEMBERS.add(new Member(entry.name(), entry.id(), entry.owner(), entry.online(),
-                        entry.muted(), entry.playtimeMillis(), entry.jumps(), entry.messages()));
+                        entry.muted(), entry.playtimeMillis(), entry.jumps(), entry.deaths(),
+                        entry.messages(), entry.rankId(), entry.blockMessages(), entry.canKick(),
+                        entry.canMute(), entry.canSettings(), entry.canAccept(), entry.canInvite()));
             }
             for (TeamDataPayload.ChatEntry entry : payload.messages()) {
                 MESSAGES.add(new Message(entry.messageId(), entry.name(), entry.senderId(),
-                        entry.owner(), entry.text(), entry.system(), entry.levelIndex(),
+                        entry.owner(), entry.rankId(), entry.text(), entry.system(), entry.levelIndex(),
                         entry.replyToId(), entry.replyToName(), entry.replyPreview()));
             }
             for (TeamDataPayload.RequestEntry entry : payload.requests()) {
@@ -106,7 +158,7 @@ public final class ClientTeamState {
 
     public static void addMessage(TeamChatPayload payload) {
         MESSAGES.add(new Message(payload.messageId(), payload.senderName(), payload.senderId(),
-                payload.owner(), payload.text(), payload.system(), payload.levelIndex(),
+                payload.owner(), payload.rankId(), payload.text(), payload.system(), payload.levelIndex(),
                 payload.replyToId(), payload.replyToName(), payload.replyPreview()));
         if (MESSAGES.size() > TeamMessages.MAX_MESSAGES_PER_TEAM) {
             MESSAGES.remove(0);
@@ -121,7 +173,9 @@ public final class ClientTeamState {
             if (member.id() != null && member.id().equals(payload.senderId())) {
                 MEMBERS.set(i, new Member(member.name(), member.id(), member.owner(),
                         member.online(), member.muted(), member.playtimeMillis(), member.jumps(),
-                        member.messages() + 1));
+                        member.deaths(), member.messages() + 1, member.rankId(),
+                        member.blockMessages(), member.canKick(), member.canMute(),
+                        member.canSettings(), member.canAccept(), member.canInvite()));
                 break;
             }
         }

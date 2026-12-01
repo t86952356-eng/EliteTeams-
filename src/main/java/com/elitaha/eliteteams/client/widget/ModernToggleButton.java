@@ -54,6 +54,15 @@ public class ModernToggleButton extends AbstractWidget {
     }
 
     /**
+     * Sets the switch state silently (without firing the callback) - used
+     * when a rank change resets the defaults of a whole permission group
+     * at once.
+     */
+    public void setValue(boolean value) {
+        this.value = value;
+    }
+
+    /**
      * The switch track rectangle (screen coordinates).
      */
     private float trackX() {

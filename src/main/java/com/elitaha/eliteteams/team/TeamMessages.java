@@ -25,11 +25,12 @@ import java.util.UUID;
  *
  * Every stored message has a compact numeric id (instead of repeating the
  * full text structures inside teams.json), the sender's uuid, name and
- * rank at send time, plus the system flag, the message-level unlock for
- * milestone announcements and the reply reference (the id, author and
- * preview of the message being answered). Each team keeps at most
- * MAX_MESSAGES_PER_TEAM newest messages: when the limit is exceeded the
- * oldest message is dropped and replaced by the newer one.
+ * rank at send time (its enum ordinal, -1 marks legacy entries), plus
+ * the system flag, the message-level unlock for milestone announcements
+ * and the reply reference (the id, author and preview of the message
+ * being answered). Each team keeps at most MAX_MESSAGES_PER_TEAM newest
+ * messages: when the limit is exceeded the oldest message is dropped and
+ * replaced by the newer one.
  */
 public class TeamMessages {
     public static final int MAX_MESSAGES_PER_TEAM = 50;
@@ -37,10 +38,17 @@ public class TeamMessages {
     /**
      * One stored chat message.
      */
-    public record StoredMessage(long id, UUID senderId, String senderName,
-                                 boolean owner, long time, String text, boolean system,
+    public record StoredMessage(long id, UUID senderId, String senderName, int rankId,
+                                 long time, String text, boolean system,
                                  int levelIndex, long replyToId, String replyToName,
                                  String replyPreview) {
+
+        /**
+         * Whether the message was sent by the team owner (rank Owner).
+         */
+        public boolean owner() {
+            return rankId == TeamRank.OWNER.ordinal();
+        }
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -62,9 +70,9 @@ public class TeamMessages {
      * number of messages the oldest one is removed first. Returns the
      * new message id.
      */
-    public long add(UUID teamId, UUID senderId, String senderName, boolean owner,
+    public long add(UUID teamId, UUID senderId, String senderName, int rankId,
                     String text, long replyToId, String replyToName, String replyPreview) {
-        return append(teamId, senderId, senderName, owner, text, false, -1,
+        return append(teamId, senderId, senderName, rankId, text, false, -1,
                 replyToId, replyToName, replyPreview);
     }
 
@@ -73,10 +81,10 @@ public class TeamMessages {
      * level unlocks). Returns the new message id.
      */
     public long addSystem(UUID teamId, String text, int levelIndex) {
-        return append(teamId, teamId, "System", false, text, true, levelIndex, 0L, "", "");
+        return append(teamId, teamId, "System", -1, text, true, levelIndex, 0L, "", "");
     }
 
-    private long append(UUID teamId, UUID senderId, String senderName, boolean owner,
+    private long append(UUID teamId, UUID senderId, String senderName, int rankId,
                         String text, boolean system, int levelIndex,
                         long replyToId, String replyToName, String replyPreview) {
         List<StoredMessage> list = messagesByTeam.computeIfAbsent(teamId, key -> new ArrayList<>());
@@ -84,7 +92,7 @@ public class TeamMessages {
             list.remove(0);
         }
         long id = lastIdByTeam.merge(teamId, 1L, Long::sum);
-        list.add(new StoredMessage(id, senderId, senderName, owner, System.currentTimeMillis(),
+        list.add(new StoredMessage(id, senderId, senderName, rankId, System.currentTimeMillis(),
                 text, system, levelIndex, replyToId, replyToName, replyPreview));
         return id;
     }
@@ -154,11 +162,18 @@ public class TeamMessages {
                             JsonObject message = element.getAsJsonObject();
                             long id = message.has("id") ? message.get("id").getAsLong() : ++maxId;
                             maxId = Math.max(maxId, id);
+                            int rankId = -1;
+                            if (message.has("rank")) {
+                                rankId = message.get("rank").getAsInt();
+                            } else if (message.has("owner")) {
+                                rankId = message.get("owner").getAsBoolean()
+                                        ? TeamRank.OWNER.ordinal() : TeamRank.MEMBER.ordinal();
+                            }
                             list.add(new StoredMessage(
                                     id,
                                     UUID.fromString(message.get("sender").getAsString()),
                                     message.has("name") ? message.get("name").getAsString() : "Unknown",
-                                    message.has("owner") && message.get("owner").getAsBoolean(),
+                                    rankId,
                                     message.has("time") ? message.get("time").getAsLong() : 0L,
                                     message.has("text") ? message.get("text").getAsString() : "",
                                     message.has("system") && message.get("system").getAsBoolean(),
@@ -194,6 +209,7 @@ public class TeamMessages {
                     entry.addProperty("id", message.id());
                     entry.addProperty("sender", message.senderId().toString());
                     entry.addProperty("name", message.senderName());
+                    entry.addProperty("rank", message.rankId());
                     entry.addProperty("owner", message.owner());
                     entry.addProperty("time", message.time());
                     entry.addProperty("text", message.text());

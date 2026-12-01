@@ -28,6 +28,8 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
     public static final String ACTION_INVITE = "invite";
     public static final String ACTION_KICK = "kick";
     public static final String ACTION_MUTE = "mute";
+    public static final String ACTION_SET_RANK = "set_rank";
+    public static final String ACTION_SET_PERMS = "set_perms";
 
     public static final TeamActionPayload menu() {
         return new TeamActionPayload(ACTION_MENU, "", "", 0, false, false, false);
@@ -61,6 +63,17 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
 
     public static final TeamActionPayload mute(UUID playerId, boolean mute) {
         return new TeamActionPayload(ACTION_MUTE, playerId.toString(), "", 0, mute, false, false);
+    }
+
+    public static final TeamActionPayload setRank(UUID playerId, int rankId) {
+        return new TeamActionPayload(ACTION_SET_RANK, playerId.toString(), "", rankId, false, false, false);
+    }
+
+    /**
+     * The full permission bitmask of a member (see MemberRole).
+     */
+    public static final TeamActionPayload setPerms(UUID playerId, int mask) {
+        return new TeamActionPayload(ACTION_SET_PERMS, playerId.toString(), "", mask, false, false, false);
     }
 
     public static final TeamActionPayload accept(UUID playerId) {

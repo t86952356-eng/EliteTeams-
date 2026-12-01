@@ -23,6 +23,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -54,6 +55,7 @@ public class EliteTeams {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> onPlayerLoggedIn(event));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> onPlayerLoggedOut(event));
         NeoForge.EVENT_BUS.addListener((LivingEvent.LivingJumpEvent event) -> onPlayerJump(event));
+        NeoForge.EVENT_BUS.addListener((LivingDeathEvent event) -> onPlayerDeath(event));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> onServerTick(event));
         NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent event) -> onIncomingDamage(event));
     }
@@ -159,6 +161,17 @@ public class EliteTeams {
         if (event.getEntity() instanceof ServerPlayer player
                 && !player.level().isClientSide) {
             PlayerStatsManager.addJump(player.getUUID(), player.getGameProfile().getName());
+        }
+    }
+
+    /**
+     * The lifetime death counter: it belongs to the player alone and is
+     * never reset, no matter which team they are in (or none).
+     */
+    private static void onPlayerDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player
+                && !player.level().isClientSide) {
+            PlayerStatsManager.addDeath(player.getUUID(), player.getGameProfile().getName());
         }
     }
 

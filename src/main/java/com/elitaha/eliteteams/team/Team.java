@@ -40,6 +40,10 @@ public class Team {
     // Members muted by the owner: they cannot send team chat messages
     // until unmuted. Kicked or leaving members are removed from here.
     private final java.util.Set<UUID> mutedMembers = new java.util.LinkedHashSet<>();
+    // The stored role (rank + individual permission switches) of every
+    // member. The owner's role is derived from the ownership itself and
+    // is never stored. Members without an entry carry the Member role.
+    private final Map<UUID, MemberRole> memberRoles = new LinkedHashMap<>();
 
     public record JoinRequest(UUID id, String name, long time) {
     }
@@ -142,6 +146,7 @@ public class Team {
         members.remove(playerId);
         memberNames.remove(playerId);
         mutedMembers.remove(playerId);
+        memberRoles.remove(playerId);
         // The message counter intentionally survives leaving the team.
     }
 
@@ -195,6 +200,33 @@ public class Team {
         } else {
             mutedMembers.remove(playerId);
         }
+    }
+
+    /**
+     * The member's role: the derived owner role for the team owner,
+     * the stored role for everyone else, and the default Member role
+     * when nothing was stored yet.
+     */
+    public MemberRole getRole(UUID playerId) {
+        if (isOwner(playerId)) {
+            return MemberRole.of(TeamRank.OWNER);
+        }
+        return memberRoles.getOrDefault(playerId, MemberRole.of(TeamRank.MEMBER));
+    }
+
+    public TeamRank getRank(UUID playerId) {
+        return getRole(playerId).rank();
+    }
+
+    /**
+     * Stores the member's role. The owner's rank is fixed and can never
+     * be overwritten.
+     */
+    public void setRole(UUID playerId, MemberRole role) {
+        if (isOwner(playerId) || !members.contains(playerId) || role == null) {
+            return;
+        }
+        memberRoles.put(playerId, role);
     }
 
     public List<JoinRequest> getRequests() {
@@ -258,6 +290,14 @@ public class Team {
             mutedArray.add(mutedId.toString());
         }
         object.add("muted", mutedArray);
+        JsonObject rolesObject = new JsonObject();
+        for (Map.Entry<UUID, MemberRole> entry : memberRoles.entrySet()) {
+            JsonObject role = new JsonObject();
+            role.addProperty("rank", entry.getValue().rank().name());
+            role.addProperty("mask", entry.getValue().mask());
+            rolesObject.add(entry.getKey().toString(), role);
+        }
+        object.add("roles", rolesObject);
         return object;
     }
 
@@ -302,6 +342,21 @@ public class Team {
         if (object.has("muted")) {
             for (JsonElement element : object.getAsJsonArray("muted")) {
                 team.mutedMembers.add(UUID.fromString(element.getAsString()));
+            }
+        }
+        if (object.has("roles")) {
+            for (Map.Entry<String, JsonElement> entry : object.getAsJsonObject("roles").entrySet()) {
+                try {
+                    JsonObject role = entry.getValue().getAsJsonObject();
+                    TeamRank rank = TeamRank.valueOf(role.get("rank").getAsString());
+                    int mask = role.has("mask") ? role.get("mask").getAsInt() : 0;
+                    team.memberRoles.put(UUID.fromString(entry.getKey()),
+                            MemberRole.fromMask(rank, mask));
+                } catch (Exception ignored) {
+                    // A rank name that no longer exists falls back to Member
+                    team.memberRoles.put(UUID.fromString(entry.getKey()),
+                            MemberRole.of(TeamRank.MEMBER));
+                }
             }
         }
         return team;

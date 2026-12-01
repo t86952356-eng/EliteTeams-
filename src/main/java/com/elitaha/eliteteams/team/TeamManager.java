@@ -187,10 +187,11 @@ public class TeamManager {
     private static void migrateMessages(Team team, JsonArray array, TeamMessages messagesStore) {
         for (JsonElement element : array) {
             JsonObject message = element.getAsJsonObject();
+            UUID sender = UUID.fromString(message.get("sender").getAsString());
             messagesStore.add(team.getId(),
-                    UUID.fromString(message.get("sender").getAsString()),
+                    sender,
                     message.has("name") ? message.get("name").getAsString() : "Unknown",
-                    team.isOwner(UUID.fromString(message.get("sender").getAsString())),
+                    team.isOwner(sender) ? TeamRank.OWNER.ordinal() : TeamRank.MEMBER.ordinal(),
                     message.has("text") ? message.get("text").getAsString() : "",
                     0L, "", "");
         }

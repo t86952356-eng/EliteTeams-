@@ -16,11 +16,12 @@ import java.util.UUID;
  * travel the same way flagged as system: they have no player profile, the
  * label "System" is drawn above them and an optional level index that
  * renders the unlocked activity level with its color and item icon.
- * Member messages can carry a reply reference (the id, author and
- * preview of the message being answered).
+ * Member messages carry the sender's rank (its enum ordinal, -1 marks
+ * legacy entries without one) and an optional reply reference (the id,
+ * author and preview of the message being answered).
  */
 public record TeamChatPayload(long messageId, String senderName, UUID senderId, boolean owner,
-                              String text, boolean system, int levelIndex,
+                              int rankId, String text, boolean system, int levelIndex,
                               long replyToId, String replyToName, String replyPreview)
         implements CustomPacketPayload {
 
@@ -35,6 +36,7 @@ public record TeamChatPayload(long messageId, String senderName, UUID senderId, 
                     TeamActionPayload.readSmallUtf(buffer),
                     TeamActionPayload.readUuid(buffer),
                     buffer.readBoolean(),
+                    TeamActionPayload.readVarInt(buffer),
                     TeamActionPayload.readSmallUtf(buffer),
                     buffer.readBoolean(),
                     TeamActionPayload.readVarInt(buffer),
@@ -49,6 +51,7 @@ public record TeamChatPayload(long messageId, String senderName, UUID senderId, 
             TeamActionPayload.writeSmallUtf(buffer, payload.senderName);
             TeamActionPayload.writeUuid(buffer, payload.senderId);
             buffer.writeBoolean(payload.owner);
+            TeamActionPayload.writeVarInt(buffer, payload.rankId);
             TeamActionPayload.writeSmallUtf(buffer, payload.text);
             buffer.writeBoolean(payload.system);
             TeamActionPayload.writeVarInt(buffer, payload.levelIndex);

@@ -44,12 +44,14 @@ public record TeamDataPayload(
     public static final int OPEN_JOIN = 4;
 
     public record MemberEntry(String name, UUID id, boolean owner, boolean online, boolean muted,
-                              long playtimeMillis, long jumps, int messages) {
+                              long playtimeMillis, long jumps, long deaths, int messages,
+                              int rankId, boolean blockMessages, boolean canKick, boolean canMute,
+                              boolean canSettings, boolean canAccept, boolean canInvite) {
     }
 
-    public record ChatEntry(long messageId, String name, UUID senderId, boolean owner, String text,
-                            boolean system, int levelIndex, long replyToId, String replyToName,
-                            String replyPreview) {
+    public record ChatEntry(long messageId, String name, UUID senderId, boolean owner, int rankId,
+                            String text, boolean system, int levelIndex, long replyToId,
+                            String replyToName, String replyPreview) {
     }
 
     public record RequestEntry(String name, UUID id) {
@@ -99,7 +101,15 @@ public record TeamDataPayload(
                             buffer.readBoolean(),
                             buffer.readLong(),
                             TeamActionPayload.readVarLong(buffer),
-                            TeamActionPayload.readVarInt(buffer)));
+                            TeamActionPayload.readVarLong(buffer),
+                            TeamActionPayload.readVarInt(buffer),
+                            TeamActionPayload.readVarInt(buffer),
+                            buffer.readBoolean(),
+                            buffer.readBoolean(),
+                            buffer.readBoolean(),
+                            buffer.readBoolean(),
+                            buffer.readBoolean(),
+                            buffer.readBoolean()));
                 }
                 members = memberList;
                 int messageCount = TeamActionPayload.readVarInt(buffer);
@@ -110,6 +120,7 @@ public record TeamDataPayload(
                             TeamActionPayload.readSmallUtf(buffer),
                             TeamActionPayload.readUuid(buffer),
                             buffer.readBoolean(),
+                            TeamActionPayload.readVarInt(buffer),
                             TeamActionPayload.readSmallUtf(buffer),
                             buffer.readBoolean(),
                             TeamActionPayload.readVarInt(buffer),
@@ -171,7 +182,15 @@ public record TeamDataPayload(
                     buffer.writeBoolean(entry.muted());
                     buffer.writeLong(entry.playtimeMillis());
                     TeamActionPayload.writeVarLong(buffer, entry.jumps());
+                    TeamActionPayload.writeVarLong(buffer, Math.max(0L, entry.deaths()));
                     TeamActionPayload.writeVarInt(buffer, Math.max(0, entry.messages()));
+                    TeamActionPayload.writeVarInt(buffer, entry.rankId());
+                    buffer.writeBoolean(entry.blockMessages());
+                    buffer.writeBoolean(entry.canKick());
+                    buffer.writeBoolean(entry.canMute());
+                    buffer.writeBoolean(entry.canSettings());
+                    buffer.writeBoolean(entry.canAccept());
+                    buffer.writeBoolean(entry.canInvite());
                 }
                 TeamActionPayload.writeVarInt(buffer, payload.messages.size());
                 for (ChatEntry entry : payload.messages) {
@@ -179,6 +198,7 @@ public record TeamDataPayload(
                     TeamActionPayload.writeSmallUtf(buffer, entry.name());
                     TeamActionPayload.writeUuid(buffer, entry.senderId());
                     buffer.writeBoolean(entry.owner());
+                    TeamActionPayload.writeVarInt(buffer, entry.rankId());
                     TeamActionPayload.writeSmallUtf(buffer, entry.text());
                     buffer.writeBoolean(entry.system());
                     TeamActionPayload.writeVarInt(buffer, entry.levelIndex());

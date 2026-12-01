@@ -9,10 +9,12 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,7 +29,34 @@ public class TeamActions {
     }
 
     private static Component prefix(String text) {
-        return Component.literal("[EliteTeams] ").withStyle(ChatFormatting.GOLD)
+        return Component.literal("\u2726Elite ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal("< ").withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(text).withStyle(ChatFormatting.WHITE));
+    }
+
+    /**
+     * The branded notification prefix with the player's own team name
+     * painted in the team color (\u2726Elite <Team> message). Players
+     * without a team keep the plain form.
+     */
+    private static Component prefix(ServerPlayer player, String text) {
+        TeamManager manager = EliteTeams.getTeamManager();
+        Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
+        return team != null ? prefix(team, text) : prefix(text);
+    }
+
+    /**
+     * The branded notification prefix carrying the given team's name in
+     * its own color: used for every notification concerning that team,
+     * even when the receiver is no longer a member of it (a kick for
+     * example).
+     */
+    private static Component prefix(Team team, String text) {
+        return Component.literal("\u2726Elite ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal("<").withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(team.getName()).withStyle(Style.EMPTY
+                        .withColor(TextColor.fromRgb(TeamColors.color(team.getColorIndex()) & 0xFFFFFF))))
+                .append(Component.literal("> ").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(text).withStyle(ChatFormatting.WHITE));
     }
 
@@ -59,6 +88,8 @@ public class TeamActions {
             case TeamActionPayload.ACTION_INVITE -> inviteByUuid(player, payload.s1());
             case TeamActionPayload.ACTION_KICK -> kickMember(player, payload.s1());
             case TeamActionPayload.ACTION_MUTE -> muteMember(player, payload.s1(), payload.b1());
+            case TeamActionPayload.ACTION_SET_RANK -> setMemberRank(player, payload.s1(), payload.i1());
+            case TeamActionPayload.ACTION_SET_PERMS -> setMemberPerms(player, payload.s1(), payload.i1());
             default -> {
             }
         }
@@ -93,18 +124,14 @@ public class TeamActions {
                     List.of(), List.of(), List.of(), entries);
         }
         boolean isOwner = team.isOwner(player.getUUID());
+        // The member list is ordered by rank power (the owner on top,
+        // then Co-Owner, Admin, Elite and members) with a stable sort so
+        // equal ranks keep their join order.
+        List<UUID> orderedMembers = new ArrayList<>(team.getMembers());
+        orderedMembers.sort(Comparator.comparingInt((UUID id) -> team.getRank(id).power()).reversed());
         List<TeamDataPayload.MemberEntry> members = new ArrayList<>();
-        // Owner first, then the other members in join order (rank-based
-        // ordering will come with the future rank system).
-        for (UUID memberId : team.getMembers()) {
-            if (team.isOwner(memberId)) {
-                members.add(toMemberEntry(team, memberId, stats));
-            }
-        }
-        for (UUID memberId : team.getMembers()) {
-            if (!team.isOwner(memberId)) {
-                members.add(toMemberEntry(team, memberId, stats));
-            }
+        for (UUID memberId : orderedMembers) {
+            members.add(toMemberEntry(team, memberId, stats));
         }
         List<TeamDataPayload.ChatEntry> messages = new ArrayList<>();
         TeamMessages messageStore = EliteTeams.getTeamMessages();
@@ -115,6 +142,7 @@ public class TeamActions {
                         message.senderName(),
                         message.senderId(),
                         message.owner(),
+                        message.rankId(),
                         message.text(),
                         message.system(),
                         message.levelIndex(),
@@ -124,7 +152,9 @@ public class TeamActions {
             }
         }
         List<TeamDataPayload.RequestEntry> requests = new ArrayList<>();
-        if (isOwner) {
+        // Join requests are visible to the owner and to everyone the
+        // owner allowed to accept them.
+        if (isOwner || team.getRole(player.getUUID()).accept()) {
             for (Team.JoinRequest request : team.getRequests()) {
                 requests.add(new TeamDataPayload.RequestEntry(request.name(), request.id()));
             }
@@ -142,15 +172,24 @@ public class TeamActions {
     }
 
     private static TeamDataPayload.MemberEntry toMemberEntry(Team team, UUID memberId, PlayerStatsManager stats) {
+        MemberRole role = team.getRole(memberId);
         return new TeamDataPayload.MemberEntry(
                 team.getMemberName(memberId),
                 memberId,
                 team.isOwner(memberId),
                 findPlayer(memberId) != null,
-                team.isMuted(memberId),
+                team.isMuted(memberId) || role.blockMessages(),
                 stats == null ? 0L : stats.getPlaytimeMillis(memberId),
                 stats == null ? 0L : stats.getJumps(memberId),
-                team.getMessageCount(memberId));
+                stats == null ? 0L : stats.getDeaths(memberId),
+                team.getMessageCount(memberId),
+                role.rank().ordinal(),
+                role.blockMessages(),
+                role.kick(),
+                role.mute(),
+                role.settings(),
+                role.accept(),
+                role.invite());
     }
 
     public static void sendSnapshot(ServerPlayer player, String status, int openScreen) {
@@ -229,7 +268,7 @@ public class TeamActions {
                 sendSnapshot(player, "Team creation is disabled on this server.",
                         TeamDataPayload.OPEN_MAIN);
             } else {
-                player.sendSystemMessage(prefix("Team creation is disabled on this server."));
+                player.sendSystemMessage(prefix(player, "Team creation is disabled on this server."));
             }
             return;
         }
@@ -239,7 +278,7 @@ public class TeamActions {
                 sendSnapshot(player, "Invalid name. Use 3-24 letters, numbers, spaces, - or _.",
                         TeamDataPayload.OPEN_CREATE);
             } else {
-                player.sendSystemMessage(prefix("Invalid team name. Use 3-24 letters, numbers, spaces, hyphens or underscores."));
+                player.sendSystemMessage(prefix(player, "Invalid team name. Use 3-24 letters, numbers, spaces, hyphens or underscores."));
             }
             return;
         }
@@ -247,7 +286,7 @@ public class TeamActions {
             if (fromGui) {
                 sendSnapshot(player, "You are already in a team.", TeamDataPayload.OPEN_CHAT);
             } else {
-                player.sendSystemMessage(prefix("You are already in a team. Use /EliteTeams leave first."));
+                player.sendSystemMessage(prefix(player, "You are already in a team. Use /EliteTeams leave first."));
             }
             return;
         }
@@ -255,17 +294,17 @@ public class TeamActions {
             if (fromGui) {
                 sendSnapshot(player, "That team name already exists.", TeamDataPayload.OPEN_CREATE);
             } else {
-                player.sendSystemMessage(prefix("A team with the name \"" + name + "\" already exists."));
+                player.sendSystemMessage(prefix(player, "A team with the name \"" + name + "\" already exists."));
             }
             return;
         }
         int safeColor = Math.max(0, Math.min(colorIndex, TeamColors.COLORS.length - 1));
-        manager.createTeam(player.getUUID(), player.getGameProfile().getName(), name, safeColor,
+        Team team = manager.createTeam(player.getUUID(), player.getGameProfile().getName(), name, safeColor,
                 open, disablePvp, lockRequests);
         if (fromGui) {
             sendSnapshot(player, "Team \"" + name + "\" created!", TeamDataPayload.OPEN_CHAT);
         } else {
-            player.sendSystemMessage(prefix("Team \"" + name + "\" created successfully!"));
+            player.sendSystemMessage(prefix(team, "Team \"" + name + "\" created successfully!"));
         }
     }
 
@@ -359,7 +398,7 @@ public class TeamActions {
     public static void acceptRequest(ServerPlayer player, String playerUuidText) {
         TeamManager manager = EliteTeams.getTeamManager();
         Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
-        if (team == null || !team.isOwner(player.getUUID())) {
+        if (team == null || !team.getRole(player.getUUID()).accept()) {
             return;
         }
         UUID requesterId = parseUuid(playerUuidText);
@@ -402,7 +441,7 @@ public class TeamActions {
     public static void rejectRequest(ServerPlayer player, String playerUuidText) {
         TeamManager manager = EliteTeams.getTeamManager();
         Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
-        if (team == null || !team.isOwner(player.getUUID())) {
+        if (team == null || !team.getRole(player.getUUID()).accept()) {
             return;
         }
         UUID requesterId = parseUuid(playerUuidText);
@@ -432,7 +471,7 @@ public class TeamActions {
         }
         if (broadcastLive) {
             TeamChatPayload announcement = new TeamChatPayload(
-                    id, "System", team.getId(), false, text, true, levelIndex, 0L, "", "");
+                    id, "System", team.getId(), false, -1, text, true, levelIndex, 0L, "", "");
             broadcast(team, announcement);
         }
         return id;
@@ -448,10 +487,10 @@ public class TeamActions {
     }
 
     /**
-     * A member chat message. Muted members cannot write. The optional
-     * reply target (its numeric id) is resolved against the stored
-     * history, and the sender's milestone unlocks are announced by the
-     * system in the same conversation.
+     * A member chat message. Muted or message-blocked members cannot
+     * write. The optional reply target (its numeric id) is resolved
+     * against the stored history, and the sender's milestone unlocks
+     * are announced by the system in the same conversation.
      */
     public static void chat(ServerPlayer player, String rawMessage, String replyToIdText) {
         TeamManager manager = EliteTeams.getTeamManager();
@@ -463,16 +502,25 @@ public class TeamActions {
             sendSnapshot(player, "You are muted in this team.", TeamDataPayload.OPEN_NONE);
             return;
         }
+        if (team.getRole(player.getUUID()).blockMessages()) {
+            sendSnapshot(player, "You cannot send messages in this team.", TeamDataPayload.OPEN_NONE);
+            return;
+        }
         String message = rawMessage == null ? "" : rawMessage.trim();
         if (message.isEmpty()) {
             return;
         }
-        // In-chat command: writing "Top" or "/Top" (case-insensitive)
-        // asks the system to publish the team's message leaderboard
-        // instead of sending the text as a normal message
+        // In-chat commands: writing "Top" or "States" (with or without
+        // the leading slash, case-insensitive) asks the system to
+        // publish the leaderboard or the team states instead of sending
+        // the text as a normal message
         String lowered = message.toLowerCase(java.util.Locale.ROOT);
         if (lowered.equals("top") || lowered.equals("/top")) {
             showTopRanking(team);
+            return;
+        }
+        if (lowered.equals("states") || lowered.equals("/states")) {
+            showTeamStates(team);
             return;
         }
         if (message.length() > MAX_MESSAGE_LENGTH) {
@@ -496,10 +544,11 @@ public class TeamActions {
             }
         }
         boolean owner = team.isOwner(player.getUUID());
+        int rankId = team.getRank(player.getUUID()).ordinal();
         long messageId = 0L;
         if (messageStore != null) {
             messageId = messageStore.add(team.getId(), player.getUUID(),
-                    player.getGameProfile().getName(), owner, message,
+                    player.getGameProfile().getName(), rankId, message,
                     replyToId, replyToName, replyPreview);
             messageStore.save();
         }
@@ -513,6 +562,7 @@ public class TeamActions {
                 player.getGameProfile().getName(),
                 player.getUUID(),
                 owner,
+                rankId,
                 message,
                 false,
                 -1,
@@ -527,7 +577,7 @@ public class TeamActions {
         if (level != null) {
             addSystemMessage(team, player.getGameProfile().getName() + " reached "
                     + level.threshold() + " messages", levelIndex(level), true);
-            player.sendSystemMessage(prefix("You reached " + level.threshold()
+            player.sendSystemMessage(prefix(player, "You reached " + level.threshold()
                     + " messages and unlocked the " + level.name() + " level!"));
         }
     }
@@ -560,6 +610,21 @@ public class TeamActions {
         addSystemMessage(team, text.toString(), -1, true);
     }
 
+    /**
+     * The "States" command: the system publishes the team states into
+     * the team conversation - the team name first, then the type, the
+     * member count and the PVP status. The client renders each line
+     * with its matching item icon and colors.
+     */
+    private static void showTeamStates(Team team) {
+        String text = "Team States:"
+                + "\nName: " + team.getName()
+                + "\nType: " + (team.isOpen() ? "Public" : "Private")
+                + "\nMembers: " + team.getMembers().size() + "/" + maxMembers()
+                + "\nPVP: " + (team.isDisablePvp() ? "Disabled" : "Enabled");
+        addSystemMessage(team, text, -1, true);
+    }
+
     private static long parseLong(String text) {
         try {
             return Long.parseLong(text);
@@ -569,18 +634,40 @@ public class TeamActions {
     }
 
     /**
-     * Kicks a member (owner only, never the owner themselves). The team
-     * chat announces who was kicked and by whom, and the kicked player
-     * returns to the main menu.
+     * Whether the actor may use a moderation action (kick or mute) on
+     * the target: they need the matching permission (the owner always
+     * carries every permission), they can never act on themselves or
+     * on the team owner, and the target must sit strictly below the
+     * actor's own rank.
+     */
+    private static boolean canModerate(Team team, UUID actorId, UUID targetId, boolean kickAction) {
+        if (actorId.equals(targetId) || team.isOwner(targetId)) {
+            return false;
+        }
+        MemberRole actorRole = team.getRole(actorId);
+        if (kickAction ? !actorRole.kick() : !actorRole.mute()) {
+            return false;
+        }
+        return team.getRank(targetId).power() < actorRole.rank().power();
+    }
+
+    /**
+     * Kicks a member. The actor needs the kick permission (the owner
+     * always has it) and must sit strictly above the target's rank. The
+     * team chat announces who was kicked and by whom, and the kicked
+     * player returns to the main menu.
      */
     public static void kickMember(ServerPlayer player, String targetUuidText) {
         TeamManager manager = EliteTeams.getTeamManager();
         Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
-        if (team == null || !team.isOwner(player.getUUID())) {
+        if (team == null) {
             return;
         }
         UUID targetId = parseUuid(targetUuidText);
-        if (targetId == null || !team.isMember(targetId) || targetId.equals(player.getUUID())) {
+        if (targetId == null || !team.isMember(targetId)) {
+            return;
+        }
+        if (!canModerate(team, player.getUUID(), targetId, true)) {
             return;
         }
         String targetName = team.getMemberName(targetId);
@@ -589,7 +676,7 @@ public class TeamActions {
                 + player.getGameProfile().getName(), -1, false);
         ServerPlayer target = findPlayer(targetId);
         if (target != null) {
-            target.sendSystemMessage(prefix("You were kicked from team \"" + team.getName()
+            target.sendSystemMessage(prefix(team, "You were kicked from team \"" + team.getName()
                     + "\" by " + player.getGameProfile().getName() + "."));
             sendSnapshot(target, "You were kicked from \"" + team.getName() + "\".",
                     TeamDataPayload.OPEN_MAIN);
@@ -599,18 +686,22 @@ public class TeamActions {
     }
 
     /**
-     * Mutes or unmutes a member (owner only, never the owner
-     * themselves). Muted members cannot send team chat messages until
-     * they are unmuted; the conversation announces the change.
+     * Mutes or unmutes a member. The actor needs the mute permission
+     * (the owner always has it) and must sit strictly above the target's
+     * rank. Muted members cannot send team chat messages until they are
+     * unmuted; the conversation announces the change.
      */
     public static void muteMember(ServerPlayer player, String targetUuidText, boolean mute) {
         TeamManager manager = EliteTeams.getTeamManager();
         Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
-        if (team == null || !team.isOwner(player.getUUID())) {
+        if (team == null) {
             return;
         }
         UUID targetId = parseUuid(targetUuidText);
-        if (targetId == null || !team.isMember(targetId) || targetId.equals(player.getUUID())) {
+        if (targetId == null || !team.isMember(targetId)) {
+            return;
+        }
+        if (!canModerate(team, player.getUUID(), targetId, false)) {
             return;
         }
         team.setMuted(targetId, mute);
@@ -620,10 +711,76 @@ public class TeamActions {
                 + player.getGameProfile().getName(), -1, false);
         ServerPlayer target = findPlayer(targetId);
         if (target != null && mute) {
-            target.sendSystemMessage(prefix("You were muted in team \"" + team.getName() + "\"."));
+            target.sendSystemMessage(prefix(team, "You were muted in team \"" + team.getName() + "\"."));
         }
         broadcastTeamSnapshot(team, player.getUUID(), targetName + (mute ? " is now muted." : " can talk again."),
                 TeamDataPayload.OPEN_NONE);
+    }
+
+    /**
+     * Sets a member's rank (owner or Co-Owner only, never on the team
+     * owner themselves). Selecting a rank resets the member's individual
+     * permission switches to the rank's defaults. Nobody can ever grant
+     * the Owner rank, and a Co-Owner cannot hand out their own rank or
+     * a higher one.
+     */
+    public static void setMemberRank(ServerPlayer player, String targetUuidText, int rankId) {
+        TeamManager manager = EliteTeams.getTeamManager();
+        Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
+        if (team == null || !canManageRoles(team, player.getUUID())) {
+            return;
+        }
+        TeamRank rank = TeamRank.byId(rankId);
+        if (rank == null || rank == TeamRank.OWNER) {
+            return;
+        }
+        UUID targetId = parseUuid(targetUuidText);
+        if (targetId == null || !team.isMember(targetId) || team.isOwner(targetId)) {
+            return;
+        }
+        if (!team.isOwner(player.getUUID())
+                && (rank.power() >= TeamRank.CO_OWNER.power()
+                || team.getRank(targetId).power() >= TeamRank.CO_OWNER.power())) {
+            return;
+        }
+        team.setRole(targetId, MemberRole.of(rank));
+        manager.save();
+        broadcastTeamSnapshot(team, player.getUUID(),
+                team.getMemberName(targetId) + " is now " + rank.display() + ".",
+                TeamDataPayload.OPEN_NONE);
+    }
+
+    /**
+     * Saves the individual permission switches of a member (owner or
+     * Co-Owner only, and only for members strictly below their own
+     * rank). The switches arrive as a bitmask, see MemberRole.
+     */
+    public static void setMemberPerms(ServerPlayer player, String targetUuidText, int mask) {
+        TeamManager manager = EliteTeams.getTeamManager();
+        Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
+        if (team == null || !canManageRoles(team, player.getUUID())) {
+            return;
+        }
+        UUID targetId = parseUuid(targetUuidText);
+        if (targetId == null || !team.isMember(targetId) || team.isOwner(targetId)) {
+            return;
+        }
+        if (!team.isOwner(player.getUUID())
+                && team.getRank(targetId).power() >= team.getRank(player.getUUID()).power()) {
+            return;
+        }
+        team.setRole(targetId, MemberRole.fromMask(team.getRank(targetId), mask));
+        manager.save();
+        broadcastTeamSnapshot(team, player.getUUID(), "Permissions saved.",
+                TeamDataPayload.OPEN_NONE);
+    }
+
+    /**
+     * Whether the player may open the member permission editing menu:
+     * the owner and every Co-Owner.
+     */
+    private static boolean canManageRoles(Team team, UUID playerId) {
+        return team.isOwner(playerId) || team.getRank(playerId) == TeamRank.CO_OWNER;
     }
 
     /**
@@ -671,10 +828,10 @@ public class TeamActions {
                 if (memberId.equals(heirId)) {
                     sendSnapshot(member, "You are now the owner of \"" + teamName
                             + "\"!", TeamDataPayload.OPEN_CHAT);
-                    member.sendSystemMessage(prefix("You are now the owner of team \"" + teamName + "\"!"));
+                    member.sendSystemMessage(prefix(team, "You are now the owner of team \"" + teamName + "\"!"));
                 } else {
                     sendSnapshot(member, "", TeamDataPayload.OPEN_NONE);
-                    member.sendSystemMessage(prefix("The previous owner left. "
+                    member.sendSystemMessage(prefix(team, "The previous owner left. "
                             + heirName + " is the new owner of \"" + teamName + "\"."));
                 }
             }
@@ -704,15 +861,16 @@ public class TeamActions {
     }
 
     /**
-     * Team settings update from the owner screen: name, color, the
+     * Team settings update from the settings screen: name, color, the
      * public/private switch, friendly-fire PVP protection and the join
-     * requests lock. Owner-only.
+     * requests lock. Open to the owner and to every member allowed
+     * into the team settings.
      */
     public static void updateTeam(ServerPlayer player, String rawName, int colorIndex, boolean open,
                                     boolean disablePvp, boolean lockRequests) {
         TeamManager manager = EliteTeams.getTeamManager();
         Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
-        if (team == null || !team.isOwner(player.getUUID())) {
+        if (team == null || !team.getRole(player.getUUID()).settings()) {
             return;
         }
         String name = team.getName();
@@ -748,7 +906,7 @@ public class TeamActions {
     public static void inviteByName(ServerPlayer sender, String targetName) {
         ServerPlayer target = sender.getServer().getPlayerList().getPlayerByName(targetName);
         if (target == null) {
-            sender.sendSystemMessage(prefix("Player \"" + targetName + "\" is not online."));
+            sender.sendSystemMessage(prefix(sender, "Player \"" + targetName + "\" is not online."));
             return;
         }
         invite(sender, target);
@@ -756,9 +914,9 @@ public class TeamActions {
 
     /**
      * GUI invite path: invites the given online player to the sender's
-     * team. The server re-checks every permission (owner only, online,
-     * not already in a team, member limit) and reports the result back
-     * to the owner's screen.
+     * team. The server re-checks every permission (the invite permission,
+     * online, not already in a team, member limit) and reports the result
+     * back to the sender's screen.
      */
     public static void inviteByUuid(ServerPlayer sender, String targetUuidText) {
         TeamManager manager = EliteTeams.getTeamManager();
@@ -766,8 +924,8 @@ public class TeamActions {
             return;
         }
         Team team = manager.getTeamOf(sender.getUUID());
-        if (team == null || !team.isOwner(sender.getUUID())) {
-            sendSnapshot(sender, "Only the team owner can invite players.", TeamDataPayload.OPEN_CHAT);
+        if (team == null || !team.getRole(sender.getUUID()).invite()) {
+            sendSnapshot(sender, "You are not allowed to invite players.", TeamDataPayload.OPEN_CHAT);
             return;
         }
         UUID targetId = parseUuid(targetUuidText);
@@ -812,20 +970,20 @@ public class TeamActions {
             sender.sendSystemMessage(prefix("You must create a team before inviting players."));
             return;
         }
-        if (!team.isOwner(sender.getUUID())) {
-            sender.sendSystemMessage(prefix("Only the team owner can invite players."));
+        if (!team.getRole(sender.getUUID()).invite()) {
+            sender.sendSystemMessage(prefix(team, "You are not allowed to invite players."));
             return;
         }
         if (target.getUUID().equals(sender.getUUID())) {
-            sender.sendSystemMessage(prefix("You cannot invite yourself."));
+            sender.sendSystemMessage(prefix(team, "You cannot invite yourself."));
             return;
         }
         if (manager.getTeamOf(target.getUUID()) != null) {
-            sender.sendSystemMessage(prefix(target.getGameProfile().getName() + " is already in a team."));
+            sender.sendSystemMessage(prefix(team, target.getGameProfile().getName() + " is already in a team."));
             return;
         }
         if (team.getMembers().size() >= maxMembers()) {
-            sender.sendSystemMessage(prefix("Your team is full (" + team.getMembers().size() + "/"
+            sender.sendSystemMessage(prefix(team, "Your team is full (" + team.getMembers().size() + "/"
                     + maxMembers() + "). Kick a member first."));
             return;
         }
@@ -836,15 +994,20 @@ public class TeamActions {
                 team.getName(),
                 System.currentTimeMillis()
         ));
-        sender.sendSystemMessage(prefix("Join invitation sent to " + target.getGameProfile().getName() + "."));
+        sender.sendSystemMessage(prefix(team, "Join invitation sent to " + target.getGameProfile().getName() + "."));
         sendInviteMessage(sender, target, team);
     }
 
     /**
-     * The clickable chat message the invited player receives.
+     * The clickable chat message the invited player receives, carrying
+     * the branded prefix with the inviting team's name in its color.
      */
     private static void sendInviteMessage(ServerPlayer sender, ServerPlayer target, Team team) {
-        Component message = Component.literal("[EliteTeams] ").withStyle(ChatFormatting.GOLD)
+        Component message = Component.literal("\u2726Elite ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal("<").withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(team.getName()).withStyle(Style.EMPTY
+                        .withColor(TextColor.fromRgb(TeamColors.color(team.getColorIndex()) & 0xFFFFFF))))
+                .append(Component.literal("> ").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(sender.getGameProfile().getName()).withStyle(ChatFormatting.AQUA))
                 .append(Component.literal(" sent you a request to join team ").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal("\"" + team.getName() + "\"").withStyle(ChatFormatting.GREEN))
@@ -869,7 +1032,7 @@ public class TeamActions {
         }
         manager.clearInvite(player.getUUID());
         if (manager.getTeamOf(player.getUUID()) != null) {
-            player.sendSystemMessage(prefix("You are already in a team."));
+            player.sendSystemMessage(prefix(player, "You are already in a team."));
             return;
         }
         Team team = manager.getTeamById(invite.teamId());
@@ -878,16 +1041,16 @@ public class TeamActions {
             return;
         }
         if (team.getMembers().size() >= maxMembers()) {
-            player.sendSystemMessage(prefix("This team is full (" + team.getMembers().size() + "/"
+            player.sendSystemMessage(prefix(team, "This team is full (" + team.getMembers().size() + "/"
                     + maxMembers() + ")."));
             return;
         }
         String playerName = player.getGameProfile().getName();
         manager.addMember(team, player.getUUID(), playerName);
-        player.sendSystemMessage(prefix("You joined team \"" + team.getName() + "\"!"));
+        player.sendSystemMessage(prefix(team, "You joined team \"" + team.getName() + "\"!"));
         ServerPlayer inviter = player.getServer().getPlayerList().getPlayer(invite.inviterId());
         if (inviter != null) {
-            inviter.sendSystemMessage(prefix(playerName + " joined your team."));
+            inviter.sendSystemMessage(prefix(team, playerName + " joined your team."));
         }
         addSystemMessage(team, playerName + " joined the team!", -1, false);
         broadcastTeamSnapshot(team, player.getUUID(), "You joined \"" + team.getName() + "\"!",
@@ -904,13 +1067,13 @@ public class TeamActions {
             player.sendSystemMessage(prefix("You are not in a team yet. Create one first!"));
             return;
         }
-        player.sendSystemMessage(prefix("=== Your Team ==="));
-        player.sendSystemMessage(prefix("Name: " + team.getName()));
-        player.sendSystemMessage(prefix("Type: " + (team.isOpen() ? "Public" : "Private")));
-        player.sendSystemMessage(prefix("PVP between members: " + (team.isDisablePvp() ? "Disabled" : "Enabled")));
-        player.sendSystemMessage(prefix("Join requests: " + (team.isRequestsLocked() ? "Locked" : "Open")));
-        player.sendSystemMessage(prefix("Owner: " + team.getMemberName(team.getOwnerId())));
-        player.sendSystemMessage(prefix("Members (" + team.getMembers().size() + "/" + maxMembers() + "): "
+        player.sendSystemMessage(prefix(team, "=== Your Team ==="));
+        player.sendSystemMessage(prefix(team, "Name: " + team.getName()));
+        player.sendSystemMessage(prefix(team, "Type: " + (team.isOpen() ? "Public" : "Private")));
+        player.sendSystemMessage(prefix(team, "PVP between members: " + (team.isDisablePvp() ? "Disabled" : "Enabled")));
+        player.sendSystemMessage(prefix(team, "Join requests: " + (team.isRequestsLocked() ? "Locked" : "Open")));
+        player.sendSystemMessage(prefix(team, "Owner: " + team.getMemberName(team.getOwnerId())));
+        player.sendSystemMessage(prefix(team, "Members (" + team.getMembers().size() + "/" + maxMembers() + "): "
                 + String.join(", ", team.getMemberNames())));
     }
 

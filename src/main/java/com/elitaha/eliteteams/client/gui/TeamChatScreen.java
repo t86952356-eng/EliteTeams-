@@ -10,9 +10,11 @@ import com.elitaha.eliteteams.client.widget.ModernEditBox;
 import com.elitaha.eliteteams.client.widget.NavButton;
 import com.elitaha.eliteteams.network.TeamActionPayload;
 import com.elitaha.eliteteams.team.MessageLevels;
+import com.elitaha.eliteteams.team.TeamRank;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -143,7 +145,8 @@ public class TeamChatScreen extends EliteScreen {
     }
 
     private static final List<ChatCommand> CHAT_COMMANDS = List.of(
-            new ChatCommand("/Top", "Show the top members by messages"));
+            new ChatCommand("/Top", "Show the top members by messages"),
+            new ChatCommand("/States", "Show the team states"));
 
     private record CommandHit(ChatCommand command, float x, float y, float w, float h) {
     }
@@ -209,7 +212,7 @@ public class TeamChatScreen extends EliteScreen {
                 Math.round(leaveX), Math.round(y + ui(14.0F)), Math.round(ui(34.0F)), Math.round(ui(28.0F)),
                 Component.literal(""), button -> confirmLeave())
                 .icon(Icons.Type.EXIT));
-        if (ClientTeamState.isOwner) {
+        if (selfCanAccept()) {
             float requestsX = leaveX - ui(104.0F) - ui(6.0F);
             this.addRenderableWidget(new ModernButton(
                     Math.round(requestsX), Math.round(y + ui(14.0F)),
@@ -228,11 +231,11 @@ public class TeamChatScreen extends EliteScreen {
         float inputWidth = inputWidth();
         ModernEditBox chatInput = new ModernEditBox(Math.round(chatLeft()), Math.round(inputY),
                 Math.round(inputWidth), Math.round(ui(32.0F)))
-                .hint(selfMuted() ? "You are muted in this team" : "Type a message...")
+                .hint(inputHint())
                 .maxLength(256)
                 .cornerRadius(0.0F)
                 .chatStyle(ModernTheme.MESSAGE_INPUT_BG, ModernTheme.TEXT_HINT, ModernTheme.ACCENT);
-        if (!selfMuted()) {
+        if (!selfChatBlocked()) {
             chatInput.hintItem(ItemIcons.PAPER);
         }
         this.input = chatInput;
@@ -265,27 +268,100 @@ public class TeamChatScreen extends EliteScreen {
                 Math.round(navX + navW + navGap), Math.round(navY()),
                 Math.round(navW), Math.round(ui(NAV_HEIGHT)),
                 ItemIcons.GLOW_INK_SAC, "Settings", button -> openSettings());
-        settingsButton.active = ClientTeamState.isOwner;
+        settingsButton.active = selfCanSettings();
         this.addRenderableWidget(settingsButton);
         NavButton inviteButton = new NavButton(
                 Math.round(navX + (navW + navGap) * 2.0F), Math.round(navY()),
                 Math.round(navW), Math.round(ui(NAV_HEIGHT)),
                 ItemIcons.BOOK_AND_QUILL, "Invite", button -> openInvite());
-        inviteButton.active = ClientTeamState.isOwner;
+        inviteButton.active = selfCanInvite();
         this.addRenderableWidget(inviteButton);
     }
 
     private boolean selfMuted() {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
-            return false;
+        ClientTeamState.Member self = ClientTeamState.self();
+        return self != null && self.muted();
+    }
+
+    /**
+     * Whether the local player cannot write right now: muted by a
+     * moderator or blocked through their role permissions.
+     */
+    private boolean selfChatBlocked() {
+        ClientTeamState.Member self = ClientTeamState.self();
+        return self != null && (self.muted() || self.blockMessages());
+    }
+
+    /**
+     * The message box hint reflects why the player cannot write.
+     */
+    private String inputHint() {
+        ClientTeamState.Member self = ClientTeamState.self();
+        if (self == null) {
+            return "Type a message...";
         }
-        for (ClientTeamState.Member member : ClientTeamState.MEMBERS) {
-            if (minecraft.player.getUUID().equals(member.id())) {
-                return member.muted();
-            }
+        if (self.muted()) {
+            return "You are muted in this team";
         }
-        return false;
+        if (self.blockMessages()) {
+            return "You cannot send messages in this team";
+        }
+        return "Type a message...";
+    }
+
+    /**
+     * The local player's own role flags for gating the navigation and
+     * the member drawer (the owner entry carries every permission).
+     */
+    private boolean selfCanKick() {
+        if (ClientTeamState.isOwner) {
+            return true;
+        }
+        ClientTeamState.Member self = ClientTeamState.self();
+        return self != null && self.canKick();
+    }
+
+    private boolean selfCanMute() {
+        if (ClientTeamState.isOwner) {
+            return true;
+        }
+        ClientTeamState.Member self = ClientTeamState.self();
+        return self != null && self.canMute();
+    }
+
+    private boolean selfCanSettings() {
+        if (ClientTeamState.isOwner) {
+            return true;
+        }
+        ClientTeamState.Member self = ClientTeamState.self();
+        return self != null && self.canSettings();
+    }
+
+    private boolean selfCanInvite() {
+        if (ClientTeamState.isOwner) {
+            return true;
+        }
+        ClientTeamState.Member self = ClientTeamState.self();
+        return self != null && self.canInvite();
+    }
+
+    private boolean selfCanAccept() {
+        if (ClientTeamState.isOwner) {
+            return true;
+        }
+        ClientTeamState.Member self = ClientTeamState.self();
+        return self != null && self.canAccept();
+    }
+
+    /**
+     * Only the owner and the Co-Owners may open the permission menu.
+     */
+    private boolean selfCanEditPerms() {
+        if (ClientTeamState.isOwner) {
+            return true;
+        }
+        ClientTeamState.Member self = ClientTeamState.self();
+        return self != null && self.rank() == TeamRank.CO_OWNER;
     }
 
     private boolean isSelf(UUID senderId) {
@@ -307,13 +383,13 @@ public class TeamChatScreen extends EliteScreen {
     }
 
     private void openSettings() {
-        if (this.minecraft != null && ClientTeamState.isOwner) {
+        if (this.minecraft != null && selfCanSettings()) {
             this.minecraft.setScreen(new TeamSettingsScreen());
         }
     }
 
     private void openInvite() {
-        if (this.minecraft != null && ClientTeamState.isOwner) {
+        if (this.minecraft != null && selfCanInvite()) {
             this.minecraft.setScreen(new InviteScreen());
         }
     }
@@ -362,8 +438,11 @@ public class TeamChatScreen extends EliteScreen {
         boolean system = message.system();
         boolean right = isSelf(message.senderId());
         float arrowRoom = !system && !right ? ui(REPLY_ARROW) + ui(3.0F) : 0.0F;
+        // The States panel reserves room for the item icon drawn before
+        // every line
+        float iconPad = system && isStatesPanel(message.text()) ? ui(17.0F) : 0.0F;
         float availableText = chatWidth() - ui(FACE_SIZE) - ui(TAIL_WIDTH)
-                - ui(BUBBLE_PAD) * 2.0F - arrowRoom - ui(2.0F);
+                - ui(BUBBLE_PAD) * 2.0F - iconPad - arrowRoom - ui(2.0F);
         List<String> lines = font.splitLines(message.text(), availableText, fontSize);
         // The Top leaderboard is one line per member and reads top to
         // bottom, so it is allowed to grow beyond the normal bubble cap
@@ -381,10 +460,9 @@ public class TeamChatScreen extends EliteScreen {
         float nameRowH = 0.0F;
         float nameW = 0.0F;
         if (!system) {
-            String rank = "(" + (message.owner() ? "Owner" : "Member") + ")";
             nameRowH = font.lineHeight(smallSize) + ui(3.0F);
             nameW = font.width(message.name(), smallSize)
-                    + ui(2.0F) + font.width(rank, smallSize);
+                    + ui(2.0F) + RankStyle.labelWidth(font, message.rank(), true, smallSize);
         }
         // The milestone announcement shows the unlocked level with its
         // item icon on an extra line inside the system bubble
@@ -404,7 +482,7 @@ public class TeamChatScreen extends EliteScreen {
         }
         float contentWidth = Math.max(Math.max(nameW, maxLineWidth), levelW);
         float bubbleW = Math.min(chatWidth() - ui(FACE_SIZE) - ui(TAIL_WIDTH),
-                ui(BUBBLE_PAD) + contentWidth + ui(BUBBLE_PAD) + arrowRoom);
+                ui(BUBBLE_PAD) + iconPad + contentWidth + ui(BUBBLE_PAD) + arrowRoom);
         float bubbleH = ui(BUBBLE_PAD) + nameRowH
                 + lines.size() * font.lineHeight(fontSize) + levelLineH + ui(BUBBLE_PAD - 2.0F);
         // The line above the bubble: the purple System label or the
@@ -645,19 +723,24 @@ public class TeamChatScreen extends EliteScreen {
                         this.minecraft.setScreen(new MemberProfileScreen(this, member.id()));
                     }
                 }
-                case 1 -> { // Permissions: owner only
-                    if (ClientTeamState.isOwner && this.minecraft != null) {
-                        this.minecraft.setScreen(new MemberPermissionsScreen(this, member.name()));
+                case 1 -> { // Permissions: owner and Co-Owners, never on
+                    // yourself, the team owner or your own rank level
+                    if (selfCanEditPerms() && !self && !member.owner()
+                            && (ClientTeamState.isOwner
+                            || member.rank().power() < selfRankPower())
+                            && this.minecraft != null) {
+                        this.minecraft.setScreen(new MemberPermissionsScreen(this, member.id()));
                     }
                 }
-                case 2 -> { // Kick: owner only, never yourself
-                    if (ClientTeamState.isOwner && !self) {
+                case 2 -> { // Kick: needs the kick permission and a lower rank
+                    if (canDrawerKick(member) && !self) {
                         PacketDistributor.sendToServer(TeamActionPayload.kick(member.id()));
                         closeDrawer();
                     }
                 }
-                case 3 -> { // Mute toggle: owner only, never yourself
-                    if (ClientTeamState.isOwner && !self) {
+                case 3 -> { // Mute toggle: needs the mute permission and a
+                    // lower rank, never yourself
+                    if (canDrawerMute(member) && !self) {
                         PacketDistributor.sendToServer(TeamActionPayload.mute(member.id(), !member.muted()));
                         closeDrawer();
                     }
@@ -668,6 +751,35 @@ public class TeamChatScreen extends EliteScreen {
             return;
         }
         // A click on the drawer padding keeps it open
+    }
+
+    /**
+     * The local player's rank power for the drawer gating.
+     */
+    private int selfRankPower() {
+        if (ClientTeamState.isOwner) {
+            return Integer.MAX_VALUE;
+        }
+        ClientTeamState.Member self = ClientTeamState.self();
+        return self == null ? 1 : self.rank().power();
+    }
+
+    /**
+     * Drawer gating: the kick button needs the kick permission and a
+     * target strictly below the viewer's rank (never the owner).
+     */
+    private boolean canDrawerKick(ClientTeamState.Member member) {
+        return selfCanKick() && !member.owner()
+                && member.rank().power() < selfRankPower();
+    }
+
+    /**
+     * Drawer gating: the mute button needs the mute permission and a
+     * target strictly below the viewer's rank (never the owner).
+     */
+    private boolean canDrawerMute(ClientTeamState.Member member) {
+        return selfCanMute() && !member.owner()
+                && member.rank().power() < selfRankPower();
     }
 
     @Override
@@ -832,11 +944,11 @@ public class TeamChatScreen extends EliteScreen {
         float faceSize = ui(MEMBER_FACE_SIZE);
         float faceX = sidebarX + ui(9.0F);
         float faceY = rowY + (ui(MEMBER_ROW) - faceSize) * 0.5F;
-        // The member's profile picture: the decorative frame image with
-        // the skin face placed on top of it (its own borders stay
-        // visible), replacing the old rounded rank-colored frame
+        // The member's profile picture: the selected frame design drawn
+        // in the member's rank color
+        TeamRank rank = member.rank();
         FaceRenderer.drawFramedFace(graphics, member.id(), member.name(), faceX, faceY,
-                faceSize, ClientTeamState.teamColor);
+                faceSize, ClientTeamState.teamColor, RankStyle.color(rank));
         FaceRenderer.drawPresenceDot(graphics, faceX + faceSize, faceY + faceSize, member.online());
 
         float textX = faceX + faceSize + ui(9.0F);
@@ -844,12 +956,11 @@ public class TeamChatScreen extends EliteScreen {
         // The name row sits a little lower so it lines up naturally
         // with the middle of the face
         float nameBaseline = faceY + font.ascent(nameSize) + ui(2.5F);
-        // White name with the rank in parentheses directly after it
+        // White name with the rank in parentheses directly after it,
+        // painted in the rank's own color
         float nameEnd = font.draw(graphics, member.name(), textX, nameBaseline,
                 nameSize, 0xFFFFFFFF);
-        font.draw(graphics, member.owner() ? "(Owner)" : "(Member)",
-                nameEnd + ui(2.0F), nameBaseline, nameSize,
-                member.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
+        RankStyle.drawLabel(font, graphics, rank, true, nameEnd + ui(2.0F), nameBaseline, nameSize);
 
         String playtime = ClientTeamState.formatPlaytime(ClientTeamState.livePlaytime(member));
         String stats = playtime + " - " + member.jumps() + " jumps - " + member.messages() + " msgs";
@@ -1029,36 +1140,46 @@ public class TeamChatScreen extends EliteScreen {
 
         float textX = bubbleX + ui(BUBBLE_PAD);
         float lineY = bubbleY + ui(BUBBLE_PAD);
+        // The States panel draws an item icon before every line
+        boolean states = layout.system() && isStatesPanel(message.text());
+        if (states) {
+            textX += ui(17.0F);
+        }
 
         if (member) {
             // Sender name with the rank in parentheses inside the bubble
-            // (right-aligned rows place the pair against their right edge)
-            String rank = "(" + (message.owner() ? "Owner" : "Member") + ")";
+            // (right-aligned rows place the pair against their right edge),
+            // the rank label painted in the rank's own color
+            TeamRank rank = message.rank();
             if (layout.right()) {
-                float rankW = font.width(rank, smallSize);
+                float rankW = RankStyle.labelWidth(font, rank, true, smallSize);
                 float nameW = font.width(message.name(), smallSize);
                 font.draw(graphics, message.name(),
                         bubbleX + bubbleW - ui(BUBBLE_PAD) - nameW - ui(2.0F) - rankW,
                         lineY + font.ascent(smallSize) - ui(1.0F), smallSize, 0xFFFFFFFF);
-                font.draw(graphics, rank, bubbleX + bubbleW - ui(BUBBLE_PAD) - rankW,
-                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize,
-                        message.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
+                RankStyle.drawLabel(font, graphics, rank, true,
+                        bubbleX + bubbleW - ui(BUBBLE_PAD) - rankW,
+                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize);
             } else {
                 float nameEnd = font.draw(graphics, message.name(), textX,
                         lineY + font.ascent(smallSize) - ui(1.0F), smallSize, 0xFFFFFFFF);
-                font.draw(graphics, rank, nameEnd + ui(2.0F),
-                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize,
-                        message.owner() ? ModernTheme.RANK_OWNER : ModernTheme.RANK_MEMBER);
+                RankStyle.drawLabel(font, graphics, rank, true, nameEnd + ui(2.0F),
+                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize);
             }
             lineY += font.lineHeight(smallSize) + ui(3.0F);
         }
 
         // The message text under the name: system announcements paint
-        // their event keywords and leaderboard ranks in color
+        // their event keywords and leaderboard ranks in color, and the
+        // States panel renders every line with its item icon
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
         boolean ranking = layout.system() && isTopRanking(message.text());
+        float iconX = bubbleX + ui(BUBBLE_PAD);
         for (String line : layout.lines()) {
-            if (layout.system()) {
+            if (states) {
+                drawStatesLine(graphics, font, line, iconX, textX,
+                        lineY + font.ascent(fontSize), fontSize);
+            } else if (layout.system()) {
                 drawSystemTextLine(graphics, font, line, textX,
                         lineY + font.ascent(fontSize), fontSize, ranking);
             } else {
@@ -1123,6 +1244,77 @@ public class TeamChatScreen extends EliteScreen {
      */
     private static boolean isTopRanking(String text) {
         return text != null && text.startsWith("Top Message Ranking");
+    }
+
+    /**
+     * Whether a system message is the team states panel published by
+     * the States //states command.
+     */
+    private static boolean isStatesPanel(String text) {
+        return text != null && text.startsWith("Team States:");
+    }
+
+    /**
+     * One line of the States panel: the matching item icon before the
+     * text (nether star for the name, eye of ender for the type, player
+     * head for the members, diamond sword for PVP), the label dimmed
+     * and the value in its event color - the team name in the team
+     * color, Private orange / Public green, and Enabled green /
+     * Disabled red for PVP. The title line paints "Team" sky and
+     * "States" gold like the Top leaderboard title.
+     */
+    private void drawStatesLine(GuiGraphics graphics, ModernFont font, String line,
+                                float iconX, float textX, float baseline, float fontSize) {
+        if (line.startsWith("Team States:")) {
+            float cursor = font.draw(graphics, "Team", textX, baseline, fontSize,
+                    ModernTheme.ACCENT_SKY);
+            cursor += font.width(" ", fontSize);
+            cursor = font.draw(graphics, "States", cursor, baseline, fontSize, ModernTheme.ACCENT);
+            font.draw(graphics, ":", cursor, baseline, fontSize, ModernTheme.TEXT_DIM);
+            return;
+        }
+        ResourceLocation icon = null;
+        ItemStack itemIcon = null;
+        if (line.startsWith("Name:")) {
+            icon = ItemIcons.NETHER_STAR;
+        } else if (line.startsWith("Type:")) {
+            icon = ItemIcons.ENDER_EYE;
+        } else if (line.startsWith("Members:")) {
+            itemIcon = new ItemStack(Items.PLAYER_HEAD);
+        } else if (line.startsWith("PVP:")) {
+            icon = ItemIcons.DIAMOND_SWORD;
+        }
+        if (icon != null) {
+            ItemIcons.draw(graphics, icon, iconX, baseline - fontSize, fontSize, false, true);
+        } else if (itemIcon != null) {
+            ItemIcons.drawItem(graphics, itemIcon, iconX, baseline - fontSize, fontSize, false);
+        }
+        int colon = line.indexOf(':');
+        if (colon <= 0) {
+            font.draw(graphics, line, textX, baseline, fontSize, ModernTheme.TEXT);
+            return;
+        }
+        String label = line.substring(0, colon + 1);
+        String value = line.substring(colon + 1).trim();
+        float cursor = font.draw(graphics, label, textX, baseline, fontSize, ModernTheme.TEXT_DIM);
+        cursor += font.width(" ", fontSize);
+        font.draw(graphics, value, cursor, baseline, fontSize, statesValueColor(line, value));
+    }
+
+    /**
+     * The value color of a States panel line.
+     */
+    private static int statesValueColor(String line, String value) {
+        if (line.startsWith("Name:")) {
+            return ClientTeamState.teamColor;
+        }
+        if (line.startsWith("Type:")) {
+            return "Private".equals(value) ? ModernTheme.ACCENT_ORANGE : ModernTheme.GREEN;
+        }
+        if (line.startsWith("PVP:")) {
+            return "Enabled".equals(value) ? ModernTheme.GREEN : ModernTheme.RED;
+        }
+        return ModernTheme.TEXT;
     }
 
     /**
@@ -1230,7 +1422,7 @@ public class TeamChatScreen extends EliteScreen {
      */
     private void renderCommandsPopup(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         this.commandHits.clear();
-        if (this.input == null || selfMuted()
+        if (this.input == null || selfChatBlocked()
                 || !this.input.value().startsWith("/")) {
             return;
         }
@@ -1275,8 +1467,10 @@ public class TeamChatScreen extends EliteScreen {
      * members sidebar next to the clicked card, each with a real
      * Minecraft item icon - the book for Profile, the heavy core for
      * Permissions, the barrier for Kick and the ender pearl for
-     * Mute/Unmute. Profile works for every member; Permissions, Kick and
-     * Mute need the owner and never apply to yourself.
+     * Mute/Unmute. Profile works for every member; Permissions is open
+     * to the owner and the Co-Owners, and Kick and Mute follow the
+     * viewer's own role permissions (and never apply to yourself or to
+     * the team owner).
      */
     private void renderDrawer(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         ClientTeamState.Member member = drawerMember();
@@ -1323,15 +1517,18 @@ public class TeamChatScreen extends EliteScreen {
                 ui(1.0F), fadeColor(ModernTheme.STROKE, alpha));
 
         boolean self = isSelf(member.id());
-        boolean canModerate = ClientTeamState.isOwner && !self;
+        boolean canEdit = selfCanEditPerms() && !self && !member.owner()
+                && (ClientTeamState.isOwner || member.rank().power() < selfRankPower());
+        boolean canKickTarget = canDrawerKick(member) && !self;
+        boolean canMuteTarget = canDrawerMute(member) && !self;
         record RowSpec(ItemStack icon, String caption, boolean enabled) {
         }
         List<RowSpec> rows = List.of(
                 new RowSpec(new ItemStack(Items.BOOK), "Profile", true),
-                new RowSpec(new ItemStack(Items.HEAVY_CORE), "Permissions", ClientTeamState.isOwner),
-                new RowSpec(new ItemStack(Items.BARRIER), "Kick", canModerate),
+                new RowSpec(new ItemStack(Items.HEAVY_CORE), "Permissions", canEdit),
+                new RowSpec(new ItemStack(Items.BARRIER), "Kick", canKickTarget),
                 new RowSpec(new ItemStack(Items.ENDER_PEARL),
-                        member.muted() ? "Unmute" : "Mute", canModerate));
+                        member.muted() ? "Unmute" : "Mute", canMuteTarget));
 
         float rowX = panelX + ui(DRAWER_PAD);
         float rowW = panelW - ui(DRAWER_PAD * 2.0F);
@@ -1429,7 +1626,7 @@ public class TeamChatScreen extends EliteScreen {
     }
 
     private void renderRequestsBadge(GuiGraphics graphics, ModernFont font, float x, float y) {
-        if (!ClientTeamState.isOwner || ClientTeamState.REQUESTS.isEmpty()) {
+        if (!selfCanAccept() || ClientTeamState.REQUESTS.isEmpty()) {
             return;
         }
         float leaveX = x + this.panelWidth - ui(16.0F) - ui(34.0F);

@@ -1,12 +1,15 @@
-# EliteTeams v1.6.4
+# EliteTeams v1.6.5
 
-A detail pass on the team messenger: a redesigned message box, framed member avatars, colored system announcements and a smarter Top leaderboard with command suggestions.
+The full rank system arrives: every team member can now carry a rank with its own color, and the mod's chat notifications wear a new brand look. Plus a new team chat command and a lifetime death counter.
 
 ## Changes
 
-- The message box got its real design back: a light-black surface with a frame that glows orange only while you are writing and turns gray the moment you send the message (or click elsewhere). A rendering bug that painted the whole box orange when you clicked it was fixed at the root - outlines now hug shapes exactly at every corner, including sharp corners.
-- Member avatars in the team members list are now real framed profile pictures: a decorative frame image with the player's skin face placed on top of it, shrunk so the frame's borders stay visible (the old rounded frame is gone).
-- The members section navigation bar has its own visible footer color now, clearly distinct from its outline.
-- System announcements are colored: the "online" word is green, "kicked" is red, "left" is gray and "joined" is sky blue, so the key fact of every announcement reads at a glance.
-- The Top command leaderboard is vertical now - every rank sits on its own line - with the title reading "Top Message Ranking". The first name is red, the second orange-red, the third purple, and every later rank gray.
-- Typing "/" in the message box (without sending) opens a simple command list above it: every team chat command with a short gray description, and clicking one types the full command into the box instantly. The Top command is listed with its explanation.
+- Rank system: the member permissions menu (the heavy core button in the member drawer) now lets the owner and Co-Owners pick a rank for every member and fine-tune six individual switches - block messages, allow kick, allow mute, team settings, accept join requests and invite players. The switches snap to the rank's defaults the moment a rank is picked.
+- Ranks: Member (gray), Co-Owner (sky, everything the owner can do except deleting the team and handing out Co-Owner), Admin (red-orange, kick/mute/accept requests), Elite (yellow, mute only) and six cosmetic ranks that look great next to your name - Mekanism (sky), Energy Expert (orange), Engineering Expert (purple), Master Builder (blue and green letters), The Explorer (dark red) and Combat Master (red). The Owner rank stays bound to the team owner and can never be granted.
+- The rank now paints itself everywhere: next to the member name in the players list and inside every chat bubble in the rank's color, and the avatar frame of every member in the players list is drawn in their rank color.
+- The players list is ordered by rank: owner on top, then Co-Owners, Admins, Elite members and the rest.
+- New team chat command /States: shows your team states inside the conversation - the team name (nether star, team color), the type Private in orange or Public in green (eye of ender), the member count (player head) and the PVP state (diamond sword).
+- New stat: a lifetime death counter on every member profile, right under the jumps. It belongs to the player, not the team - leaving, joining or switching teams never resets it.
+- Every mod notification in the normal Minecraft chat now carries the new brand: a cyan star and "Elite" followed by your team's name in the team's color between white brackets (or a simple bracket when the message is not about a team). Team invitations and level milestones use the same look.
+- The member avatars in the players list returned to a clean outline frame, and the personal profile gained an experimental avatar frame picker: ten professional frame designs previewed live with your own face - pick the one you like and it applies to every member avatar in the list. This option is a trial and will be replaced later by the one design you settle on.
+- The paper item in the message box sits closer to the left edge and grew slightly, with the "Type a message" hint moving along with it.

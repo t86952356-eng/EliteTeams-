@@ -18,8 +18,13 @@ import java.util.UUID;
 
 /**
  * Lightweight lifetime player statistics: total hours played on the
- * server and the total number of jumps. Kept in memory while the server
- * runs and saved to world/eliteteams/player_stats.json.
+ * server, the total number of jumps and the total number of deaths.
+ * Kept in memory while the server runs and saved to
+ * world/eliteteams/player_stats.json.
+ *
+ * The death counter is a lifetime value by design: it is keyed by the
+ * player's uuid alone, completely independent of teams, so joining,
+ * leaving or switching teams never touches it - it is never reset.
  *
  * Session tracking is intentionally independent of the manager
  * lifecycle: the session start of every login is kept in a static map,
@@ -46,7 +51,7 @@ public class PlayerStatsManager {
     /**
      * One player's accumulated stats.
      */
-    public record Entry(String name, long playtimeMillis, long jumps) {
+    public record Entry(String name, long playtimeMillis, long jumps, long deaths) {
     }
 
     public PlayerStatsManager(Path storageFile) {
@@ -67,7 +72,8 @@ public class PlayerStatsManager {
                     stats.put(id, new Entry(
                             entry.has("name") ? entry.get("name").getAsString() : "Unknown",
                             entry.has("playtimeMillis") ? entry.get("playtimeMillis").getAsLong() : 0L,
-                            entry.has("jumps") ? entry.get("jumps").getAsLong() : 0L
+                            entry.has("jumps") ? entry.get("jumps").getAsLong() : 0L,
+                            entry.has("deaths") ? entry.get("deaths").getAsLong() : 0L
                     ));
                 }
             }
@@ -97,10 +103,11 @@ public class PlayerStatsManager {
     private void ensureEntry(UUID playerId, String playerName) {
         Entry existing = stats.get(playerId);
         if (existing == null) {
-            stats.put(playerId, new Entry(playerName, 0L, 0L));
+            stats.put(playerId, new Entry(playerName, 0L, 0L, 0L));
             dirty = true;
         } else if (!existing.name().equals(playerName)) {
-            stats.put(playerId, new Entry(playerName, existing.playtimeMillis(), existing.jumps()));
+            stats.put(playerId, new Entry(playerName, existing.playtimeMillis(),
+                    existing.jumps(), existing.deaths()));
             dirty = true;
         }
     }
@@ -119,10 +126,10 @@ public class PlayerStatsManager {
             long session = Math.max(0L, System.currentTimeMillis() - login.start());
             Entry entry = manager.stats.get(playerId);
             if (entry == null) {
-                manager.stats.put(playerId, new Entry(login.name(), session, 0L));
+                manager.stats.put(playerId, new Entry(login.name(), session, 0L, 0L));
             } else {
                 manager.stats.put(playerId, new Entry(entry.name(),
-                        entry.playtimeMillis() + session, entry.jumps()));
+                        entry.playtimeMillis() + session, entry.jumps(), entry.deaths()));
             }
             manager.dirty = true;
         }
@@ -143,9 +150,33 @@ public class PlayerStatsManager {
             Login login = SESSIONS.get(playerId);
             String name = login != null && login.name() != null
                     ? login.name() : (playerName == null ? "Unknown" : playerName);
-            manager.stats.put(playerId, new Entry(name, 0L, 1L));
+            manager.stats.put(playerId, new Entry(name, 0L, 1L, 0L));
         } else {
-            manager.stats.put(playerId, new Entry(entry.name(), entry.playtimeMillis(), entry.jumps() + 1L));
+            manager.stats.put(playerId, new Entry(entry.name(), entry.playtimeMillis(),
+                    entry.jumps() + 1L, entry.deaths()));
+        }
+        manager.dirty = true;
+    }
+
+    /**
+     * Adds one death to the player's lifetime counter, creating the
+     * entry when needed. The death counter is global: it belongs to the
+     * player, not to any team, and is never reset.
+     */
+    public static void addDeath(UUID playerId, String playerName) {
+        PlayerStatsManager manager = EliteTeams.getPlayerStats();
+        if (manager == null) {
+            return;
+        }
+        Entry entry = manager.stats.get(playerId);
+        if (entry == null) {
+            Login login = SESSIONS.get(playerId);
+            String name = login != null && login.name() != null
+                    ? login.name() : (playerName == null ? "Unknown" : playerName);
+            manager.stats.put(playerId, new Entry(name, 0L, 0L, 1L));
+        } else {
+            manager.stats.put(playerId, new Entry(entry.name(), entry.playtimeMillis(),
+                    entry.jumps(), entry.deaths() + 1L));
         }
         manager.dirty = true;
     }
@@ -164,6 +195,14 @@ public class PlayerStatsManager {
     public long getJumps(UUID playerId) {
         Entry entry = stats.get(playerId);
         return entry == null ? 0L : entry.jumps();
+    }
+
+    /**
+     * The player's lifetime death count (never resets, team-independent).
+     */
+    public long getDeaths(UUID playerId) {
+        Entry entry = stats.get(playerId);
+        return entry == null ? 0L : entry.deaths();
     }
 
     /**
@@ -202,10 +241,10 @@ public class PlayerStatsManager {
             long sessionTime = Math.max(0L, now - login.start());
             Entry entry = stats.get(id);
             if (entry == null) {
-                stats.put(id, new Entry(login.name(), sessionTime, 0L));
+                stats.put(id, new Entry(login.name(), sessionTime, 0L, 0L));
             } else {
                 stats.put(id, new Entry(entry.name(),
-                        entry.playtimeMillis() + sessionTime, entry.jumps()));
+                        entry.playtimeMillis() + sessionTime, entry.jumps(), entry.deaths()));
             }
             session.setValue(new Login(login.name(), now));
         }
@@ -221,6 +260,7 @@ public class PlayerStatsManager {
                 entry.addProperty("name", stat.getValue().name());
                 entry.addProperty("playtimeMillis", stat.getValue().playtimeMillis());
                 entry.addProperty("jumps", stat.getValue().jumps());
+                entry.addProperty("deaths", stat.getValue().deaths());
                 players.add(entry);
             }
             root.add("players", players);
