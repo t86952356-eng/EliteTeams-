@@ -288,8 +288,12 @@ public class ModernEditBox extends AbstractWidget {
         if (this.isFocused()) {
             boolean blink = (System.currentTimeMillis() / 500L) % 2L == 0L;
             if (blink) {
+                // The caret follows the chat style's active color when the
+                // field is styled (the team chat message box), so it stays
+                // in the design's accent tone instead of the global one
+                int caretColor = chatStyled ? this.chatActiveStroke : ModernTheme.ACCENT;
                 ModernGraphics.fillLine(graphics, textX + caretOffset, getY() + 7.0F,
-                        textX + caretOffset, getY() + getHeight() - 7.0F, 1.6F, ModernTheme.ACCENT);
+                        textX + caretOffset, getY() + getHeight() - 7.0F, 1.6F, caretColor);
             }
         }
         graphics.disableScissor();

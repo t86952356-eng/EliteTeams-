@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -32,6 +33,17 @@ public class NavButton extends AbstractWidget {
     private final net.minecraft.resources.ResourceLocation itemIcon;
     private final boolean face;
     private float hoverAmount;
+    // The visual style of the navigation bar; the chat screen overrides
+    // it from the active chat theme, everything else keeps the defaults
+    private int background = ModernTheme.BUTTON_BG;
+    private int backgroundHover = ModernTheme.BUTTON_BG_HOVER;
+    private int backgroundDisabled = 0xFF20232B;
+    private int captionColor = ModernTheme.TEXT_DIM;
+    private int captionDimColor = ModernTheme.TEXT_HINT;
+    private float cornerRadius = ModernTheme.RADIUS_BUTTON;
+    // Nav buttons that open a menu with their own sound skip the vanilla
+    // UI click so the two never stack
+    private boolean suppressVanillaClick;
 
     public NavButton(int x, int y, int width, int height, Icons.Type icon, String caption, OnPress onPress) {
         this(x, y, width, height, icon, null, caption, false, onPress);
@@ -63,6 +75,30 @@ public class NavButton extends AbstractWidget {
         return new NavButton(x, y, width, height, Icons.Type.PERSON, null, "Profile", true, onPress);
     }
 
+    /**
+     * Applies a custom visual style (the chat theme of the team screen).
+     */
+    public NavButton style(int background, int backgroundHover, int backgroundDisabled,
+                           int captionColor, int captionDimColor, float cornerRadius) {
+        this.background = background;
+        this.backgroundHover = backgroundHover;
+        this.backgroundDisabled = backgroundDisabled;
+        this.captionColor = captionColor;
+        this.captionDimColor = captionDimColor;
+        this.cornerRadius = cornerRadius;
+        return this;
+    }
+
+    /**
+     * Marks this button as carrying its own click sound: the vanilla UI
+     * button click stays silent for it (the custom sound plays instead
+     * through the onPress handler).
+     */
+    public NavButton suppressVanillaClick() {
+        this.suppressVanillaClick = true;
+        return this;
+    }
+
     @Override
     public void onClick(double mouseX, double mouseY) {
         if (this.onPress != null) {
@@ -71,20 +107,27 @@ public class NavButton extends AbstractWidget {
     }
 
     @Override
+    public void playDownSound(SoundManager soundManager) {
+        if (!this.suppressVanillaClick) {
+            super.playDownSound(soundManager);
+        }
+    }
+
+    @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         this.hoverAmount = Mth.lerp(0.3F, this.hoverAmount, this.isHovered() ? 1.0F : 0.0F);
         int background = this.active
-                ? ModernButton.blend(ModernTheme.BUTTON_BG, ModernTheme.BUTTON_BG_HOVER, this.hoverAmount)
-                : 0xFF20232B;
+                ? ModernButton.blend(this.background, this.backgroundHover, this.hoverAmount)
+                : this.backgroundDisabled;
         // Inactive buttons are simply dark and dimmed - no outline frame
         ModernGraphics.fillRoundRect(graphics, getX(), getY(), getWidth(), getHeight(),
-                ModernTheme.RADIUS_BUTTON, background);
+                this.cornerRadius, background);
 
         float w = getWidth();
         float h = getHeight();
         float centerY = getY() + h * 0.44F;
         int iconColor = this.active
-                ? ModernTheme.TEXT_DIM : (ModernTheme.TEXT_DIM & 0x60FFFFFF);
+                ? this.captionColor : (this.captionColor & 0x60FFFFFF);
         float iconSize = Math.min(h * 0.42F, 15.0F * ModernTheme.scale());
 
         if (this.face) {
@@ -113,7 +156,7 @@ public class NavButton extends AbstractWidget {
         font.drawCentered(graphics, this.getMessage().getString(),
                 getX() + w * 0.5F,
                 getY() + h * 0.78F + font.ascent(captionSize) * 0.55F,
-                captionSize, this.active ? ModernTheme.TEXT_DIM : ModernTheme.TEXT_HINT);
+                captionSize, this.active ? this.captionColor : this.captionDimColor);
     }
 
     @Override

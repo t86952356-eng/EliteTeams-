@@ -1,9 +1,10 @@
-# EliteTeams v1.6.6
+# EliteTeams v1.6.7
 
-Every rank now carries its own item icon, and the menus greet you with a soft new chime.
+Three brand-new looks for your team chat, a rank item that moved inside its brackets, and a menu sound you can finally pick yourself.
 
 ## Changes
 
-- Rank item icons: each rank shows its own Minecraft item right after the rank name, at the same size as the rank text, everywhere the rank is painted - the players list cards, the chat bubbles, the member profile, the personal profile and the permissions menu. Owner carries the nether star, Co-Owner the netherite ingot, Admin the wind charge, Elite the diamond, Mekanism the iron ingot, Energy Expert the redstone dust, Engineering Expert the map, Master Builder the oak planks and Combat Master the mace. The Explorer and the plain Member stay without an item.
-- New switch in the member permissions menu: "Show rank item" turns the item icon next to that member's rank on or off (on by default for every rank, and it returns to on when the rank changes). A small live preview of the member's current item sits right next to the switch.
-- A new UI sound: a soft two-note chime plays when a menu opens - the member permissions menu, the personal profile, the invite menu, the settings menu, the requests menu and the member profile - and when the leave-team warning appears (a slightly lower tone). The sound is an experimental feature: it can be removed again in a future update if it turns out to be annoying.
+- The rank item now sits INSIDE the brackets next to the rank name, so a member card or chat bubble now reads like "Taha (Elite [diamond])" instead of showing the item outside. The change applies everywhere the rank appears: the players list, the chat bubbles, the profiles and the permissions menu.
+- Menus with their own sound no longer also play the plain Minecraft button click on top of it: the two sounds never stack anymore. Buttons without a custom sound keep the normal click exactly as before.
+- New in the personal profile: a "UI Sound Preview" section with ten candidate menu sounds - the current chime plus nine new ones (Soft Pop, Wood Tap, Bubble, Bell, Descend, Arpeggio, Tick, Glass Ping and Swipe). Click any of them to hear it; the one playing is marked with a little animated equalizer. This section is a temporary experiment: once the best sound is picked, the list will go away.
+- New in the personal profile: a "Chat Theme" section that completely restyles the team chat screen - the window, the players list, the conversation, the buttons, the message box, the popups and every small detail. Three new designs are available next to the current one: Aurora (a deep indigo glass look with wide soft shapes and a glowing edge around your own bubbles), Carbon (a sharp near-black terminal look with green highlights and a full-width accent line under the header) and Royal (a warm dark brown and gold look with cream text and a golden glow around your own bubbles). The choice is saved on your own game, so every player can use their favorite.

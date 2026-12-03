@@ -132,17 +132,34 @@ public abstract class EliteScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height, ModernTheme.DIM_OVERLAY);
         if (!this.panelless) {
             ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
-                    this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL, ModernTheme.PANEL_BG);
+                    this.panelWidth, this.panelHeight, panelCornerRadius(), panelBackground());
             // The border thickness follows the dynamic UI scale, so its
             // weight relative to the panel stays identical at every
             // window size (never thick on one size, faint on another).
             ModernGraphics.strokeRoundRect(graphics, this.panelX + ui(1.0F), this.panelY + ui(1.0F),
                     this.panelWidth - ui(2.0F), this.panelHeight - ui(2.0F),
-                    ModernTheme.RADIUS_PANEL - 1.0F, ui(1.5F), ModernTheme.STROKE);
+                    panelCornerRadius() - 1.0F, ui(1.5F), panelStrokeColor());
         }
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
         renderStatus(graphics);
+    }
+
+    /**
+     * The window panel of the screen. Screens with their own visual
+     * theme (the team chat) override these three to repaint the panel
+     * without touching the shared pipeline.
+     */
+    protected int panelBackground() {
+        return ModernTheme.PANEL_BG;
+    }
+
+    protected int panelStrokeColor() {
+        return ModernTheme.STROKE;
+    }
+
+    protected float panelCornerRadius() {
+        return ModernTheme.RADIUS_PANEL;
     }
 
     @Override

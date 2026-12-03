@@ -5,5 +5,68 @@
         "name": "eliteteams:ui_menu"
       }
     ]
+  },
+  "ui_s01_pop": {
+    "sounds": [
+      {
+        "name": "eliteteams:ui_s01_pop"
+      }
+    ]
+  },
+  "ui_s02_wood": {
+    "sounds": [
+      {
+        "name": "eliteteams:ui_s02_wood"
+      }
+    ]
+  },
+  "ui_s03_bubble": {
+    "sounds": [
+      {
+        "name": "eliteteams:ui_s03_bubble"
+      }
+    ]
+  },
+  "ui_s04_bell": {
+    "sounds": [
+      {
+        "name": "eliteteams:ui_s04_bell"
+      }
+    ]
+  },
+  "ui_s05_down": {
+    "sounds": [
+      {
+        "name": "eliteteams:ui_s05_down"
+      }
+    ]
+  },
+  "ui_s06_arp": {
+    "sounds": [
+      {
+        "name": "eliteteams:ui_s06_arp"
+      }
+    ]
+  },
+  "ui_s07_tick": {
+    "sounds": [
+      {
+        "name": "eliteteams:ui_s07_tick"
+      }
+    ]
+  },
+  "ui_s08_glass": {
+    "sounds": [
+      {
+        "name": "eliteteams:ui_s08_glass"
+      }
+    ]
+  },
+  "ui_s09_swipe": {
+    "sounds": [
+      {
+        "name": "eliteteams:ui_s09_swipe"
+      }
+    ]
   }
 }

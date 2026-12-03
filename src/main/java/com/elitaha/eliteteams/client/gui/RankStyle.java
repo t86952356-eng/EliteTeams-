@@ -13,16 +13,16 @@ import net.minecraft.resources.ResourceLocation;
  * flat color.
  *
  * Every rank also carries a rank item icon drawn right after the rank
- * name (outside the parentheses, without any brackets of its own) at
- * the size of the rank label's font: the nether star for the Owner,
- * the netherite ingot for the Co-Owner, the wind charge for the Admin,
- * the diamond for the Elite, the iron ingot for Mekanism, the redstone
- * dust for the Energy Expert, the map for the Engineering Expert, the
- * oak planks face for the Master Builder and the mace for the Combat
- * Master. The Explorer and the plain Member carry no item. Each member
- * can individually turn their item off through the permissions menu
- * (the showIcon switch of their role), which is why every label helper
- * takes the flag along.
+ * name INSIDE the closing parenthesis (so a parenthesized label reads
+ * "(Elite <diamond>)") at the size of the rank label's font: the nether
+ * star for the Owner, the netherite ingot for the Co-Owner, the wind
+ * charge for the Admin, the diamond for the Elite, the iron ingot for
+ * Mekanism, the redstone dust for the Energy Expert, the map for the
+ * Engineering Expert, the oak planks face for the Master Builder and
+ * the mace for the Combat Master. The Explorer and the plain Member
+ * carry no item. Each member can individually turn their item off
+ * through the permissions menu (the showIcon switch of their role),
+ * which is why every label helper takes the flag along.
  */
 public final class RankStyle {
     private RankStyle() {
@@ -113,8 +113,9 @@ public final class RankStyle {
 
     /**
      * Draws a rank label (with or without surrounding parentheses) in
-     * the rank color with the rank item icon after it. Returns the x
-     * position after the label.
+     * the rank color. With parentheses the rank item icon sits inside
+     * them, right after the rank name; without parentheses it trails
+     * the name directly. Returns the x position after the label.
      */
     public static float drawLabel(ModernFont font, GuiGraphics graphics, TeamRank rank,
                                   boolean parentheses, float x, float baseline, float size) {
@@ -159,26 +160,32 @@ public final class RankStyle {
             cursor = font.draw(graphics, rank.display(), cursor, baseline, size,
                     fade(rank.colorA(), alpha));
         }
-        if (parentheses) {
-            cursor = font.draw(graphics, ")", cursor, baseline, size, fade(0xFFFFFFFF, alpha));
-        }
+        // The item icon sits INSIDE the closing parenthesis, separated
+        // from the rank name and from the ")" by the same small gap
         if (showIcon) {
             cursor = drawIcon(graphics, rank, cursor, baseline, size, false);
+            if (parentheses) {
+                cursor += iconGap(size);
+            }
+        }
+        if (parentheses) {
+            cursor = font.draw(graphics, ")", cursor, baseline, size, fade(0xFFFFFFFF, alpha));
         }
         return cursor;
     }
 
     /**
      * The width a rank label occupies (matching drawLabel) including
-     * the rank item icon after it.
+     * the rank item icon.
      */
     public static float labelWidth(ModernFont font, TeamRank rank, boolean parentheses, float size) {
         return labelWidth(font, rank, parentheses, size, true);
     }
 
     /**
-     * The width a rank label occupies with the member's individual
-     * rank item visibility.
+     * The width a rank label occupies (matching drawLabel): with
+     * parentheses the item icon and its gaps live between the rank
+     * name and the closing parenthesis.
      */
     public static float labelWidth(ModernFont font, TeamRank rank, boolean parentheses,
                                    float size, boolean showIcon) {
@@ -186,11 +193,14 @@ public final class RankStyle {
             return 0.0F;
         }
         float width = font.width(rank.display(), size);
+        if (showIcon && icon(rank) != null) {
+            width += iconWidth(rank, size);
+            if (parentheses) {
+                width += iconGap(size);
+            }
+        }
         if (parentheses) {
             width += font.width("()", size);
-        }
-        if (showIcon) {
-            width += iconWidth(rank, size);
         }
         return width;
     }

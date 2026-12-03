@@ -8,6 +8,7 @@ import com.elitaha.eliteteams.client.modern.ModernTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -33,6 +34,9 @@ public class ModernButton extends AbstractWidget {
     private long pressTime;
     private float cornerRadius = ModernTheme.RADIUS_BUTTON;
     private float iconThickness = 1.7F;
+    // Buttons that play their own sound effect skip the vanilla UI click
+    // so the two never stack; every other button keeps it
+    private boolean suppressVanillaClick;
 
     public ModernButton(int x, int y, int width, int height, Component message, OnPress onPress) {
         super(x, y, width, height, message);
@@ -91,11 +95,28 @@ public class ModernButton extends AbstractWidget {
         return this;
     }
 
+    /**
+     * Marks this button as carrying its own click sound: the vanilla UI
+     * button click stays silent for it (the custom sound plays instead
+     * through the onPress handler).
+     */
+    public ModernButton suppressVanillaClick() {
+        this.suppressVanillaClick = true;
+        return this;
+    }
+
     @Override
     public void onClick(double mouseX, double mouseY) {
         this.pressTime = System.currentTimeMillis();
         if (this.onPress != null) {
             this.onPress.onPress(this);
+        }
+    }
+
+    @Override
+    public void playDownSound(SoundManager soundManager) {
+        if (!this.suppressVanillaClick) {
+            super.playDownSound(soundManager);
         }
     }
 

@@ -14,29 +14,54 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The personal profile screen (480 x 420 design units): the player's
+ * The personal profile screen (480 x 620 design units): the player's
  * framed square face, name and rank above their lifetime stats on this
  * server (total playtime ticking live, total jump count and the
  * messages they sent in their current team).
  *
- * Below the stats sits the experimental avatar frame picker: a 5x2 grid
- * of the ten frame designs, each previewed live with the player's own
- * face inside it and painted in the player's own rank color. Clicking a
- * design applies it immediately to every member profile picture in the
- * players list (the choice is a local preference, saved on the client).
+ * Under the stats live the three personal pickers of the screen, each
+ * one a temporary experiment to be narrowed down later:
+ *
+ * - The UI sound preview: a 5x2 grid of the ten candidate menu sounds
+ *   (the current chime plus nine generated ones). Clicking a cell plays
+ *   it - a tiny animated equalizer marks the one currently playing - so
+ *   the best menu sound can be picked by ear before the list goes away.
+ *
+ * - The chat theme picker: four complete designs of the team chat
+ *   screen (Aurora, Carbon, Royal and the current Modern design), each
+ *   previewed as a miniature of its palette. Clicking one applies it to
+ *   the whole chat screen (the choice is a local preference, saved on
+ *   the client).
+ *
+ * - The avatar frame picker: a 5x2 grid of the ten frame designs, each
+ *   previewed live with the player's own face inside it and painted in
+ *   the player's own rank color.
  */
 public class ProfileScreen extends EliteScreen {
     private static final int WIDTH = 480;
-    private static final int HEIGHT = 420;
+    private static final int HEIGHT = 620;
 
-    // The frame picker grid: 5 columns, 2 rows
+    // The sound preview grid: 5 columns, 2 rows
     private static final int GRID_COLS = 5;
     private static final float CELL_W = 72.0F;
     private static final float CELL_H = 36.0F;
     private static final float CELL_GAP = 12.0F;
     private static final float FACE_PREVIEW = 22.0F;
 
+    // The theme picker row: 4 miniature previews side by side
+    private static final float THEME_CELL_W = 104.0F;
+    private static final float THEME_CELL_H = 50.0F;
+    private static final float THEME_GAP = 12.0F;
+
+    // How long the little equalizer of a previewing sound cell plays
+    private static final long PLAYING_MARK_MS = 900L;
+
     private final List<float[]> frameCellRects = new ArrayList<>();
+    private final List<float[]> soundCellRects = new ArrayList<>();
+    private final List<float[]> themeCellRects = new ArrayList<>();
+    private final List<Integer> themeCellIndices = new ArrayList<>();
+    private int playingSound = -1;
+    private long playingSoundTime;
 
     public ProfileScreen() {
         super(Component.literal("Profile"), WIDTH, HEIGHT);
@@ -122,7 +147,161 @@ public class ProfileScreen extends EliteScreen {
                     small, ModernTheme.TEXT);
         }
 
+        renderSoundPreview(graphics, font, mouseX, mouseY);
+        renderThemePicker(graphics, font, mouseX, mouseY);
         renderFramePicker(graphics, font, mouseX, mouseY, selfId, name, rank);
+    }
+
+    /**
+     * The experimental UI sound preview: the ten candidate menu sounds
+     * as a 5x2 grid. Clicking a cell plays its sound and animates a
+     * small equalizer on it while it plays, so the candidates can be
+     * auditioned by ear and the best one picked.
+     */
+    private void renderSoundPreview(GuiGraphics graphics, ModernFont font,
+                                    int mouseX, int mouseY) {
+        this.soundCellRects.clear();
+        float small = ModernTheme.fs(ModernTheme.FONT_SMALL);
+        float tiny = small * 0.85F;
+        float centerX = this.panelX + this.panelWidth * 0.5F;
+
+        font.drawCentered(graphics, "UI Sound Preview (experimental)", centerX,
+                this.panelY + ui(272.0F) + font.ascent(small), small, ModernTheme.TEXT_DIM);
+
+        int names = UiSounds.PREVIEW_NAMES.size();
+        float gridW = GRID_COLS * CELL_W + (GRID_COLS - 1) * CELL_GAP;
+        float gridX = centerX - ui(gridW) * 0.5F;
+        float gridY = this.panelY + ui(284.0F);
+        long now = System.currentTimeMillis();
+        boolean playingAlive = this.playingSound >= 0 && now - this.playingSoundTime < PLAYING_MARK_MS;
+        for (int i = 0; i < names; i++) {
+            int column = i % GRID_COLS;
+            int row = i / GRID_COLS;
+            float cellX = gridX + ui(column * (CELL_W + CELL_GAP));
+            float cellY = gridY + ui(row * (CELL_H + 9.0F));
+            float cellW = ui(CELL_W);
+            float cellH = ui(CELL_H);
+            this.soundCellRects.add(new float[]{cellX, cellY, cellW, cellH});
+            boolean hover = mouseX >= cellX && mouseX <= cellX + cellW
+                    && mouseY >= cellY && mouseY <= cellY + cellH;
+            boolean playing = playingAlive && i == this.playingSound;
+            ModernGraphics.fillRoundRect(graphics, cellX, cellY, cellW, cellH,
+                    ModernTheme.RADIUS_CARD,
+                    playing ? ModernTheme.CARD_BG_HOVER
+                            : hover ? ModernButton.blend(ModernTheme.CARD_BG, ModernTheme.CARD_BG_HOVER, 0.5F)
+                            : ModernTheme.CARD_BG);
+            if (playing || hover) {
+                ModernGraphics.strokeRoundRect(graphics, cellX + 0.5F, cellY + 0.5F,
+                        cellW - 1.0F, cellH - 1.0F, ModernTheme.RADIUS_CARD - 0.5F, ui(1.0F),
+                        playing ? ModernTheme.ACCENT : ModernTheme.STROKE_FOCUS);
+            }
+            // A small speaker glyph that turns into an animated
+            // equalizer while the sound plays
+            float iconCy = cellY + cellH * 0.34F;
+            if (playing) {
+                float t = (now - this.playingSoundTime) / 1000.0F;
+                for (int bar = 0; bar < 3; bar++) {
+                    float h = (3.0F + 3.0F * (0.5F + 0.5F * (float) Math.sin(t * 9.0F + bar * 1.9F)))
+                            * this.uiScale;
+                    ModernGraphics.fillRoundRect(graphics, cellX + cellW * 0.5F + ui(-8.0F + bar * 6.5F),
+                            iconCy - h * 0.5F, ui(3.0F), h, ui(1.5F), ModernTheme.ACCENT);
+                }
+            } else {
+                Icons.draw(graphics, Icons.Type.SPEAKER, cellX + cellW * 0.5F, iconCy,
+                        ui(11.0F), ModernTheme.TEXT_DIM, 1.4F * this.uiScale);
+            }
+            String label = (i + 1) + ". " + UiSounds.PREVIEW_NAMES.get(i);
+            float labelWidth = font.width(label, tiny);
+            font.draw(graphics, label, cellX + (cellW - labelWidth) * 0.5F,
+                    cellY + cellH - ui(9.0F), tiny,
+                    playing ? ModernTheme.TEXT : ModernTheme.TEXT_HINT);
+        }
+    }
+
+    /**
+     * The chat theme picker: the four complete designs of the team chat
+     * screen as a row of miniature live previews (the window panel, the
+     * players list strip, two bubbles and the accent underline of every
+     * design). Clicking one selects it and the whole chat screen follows
+     * it; the three new designs come first and the current classic one
+     * last.
+     */
+    private void renderThemePicker(GuiGraphics graphics, ModernFont font,
+                                   int mouseX, int mouseY) {
+        this.themeCellRects.clear();
+        this.themeCellIndices.clear();
+        float small = ModernTheme.fs(ModernTheme.FONT_SMALL);
+        float tiny = small * 0.85F;
+        float centerX = this.panelX + this.panelWidth * 0.5F;
+        int selected = ClientThemeStore.theme();
+
+        font.drawCentered(graphics, "Chat Theme (experimental)", centerX,
+                this.panelY + ui(381.0F) + font.ascent(small), small, ModernTheme.TEXT_DIM);
+
+        int count = ChatThemes.PICKER_ORDER.length;
+        float gridW = count * THEME_CELL_W + (count - 1) * THEME_GAP;
+        float gridX = centerX - ui(gridW) * 0.5F;
+        float gridY = this.panelY + ui(393.0F);
+        for (int slot = 0; slot < count; slot++) {
+            int themeIndex = ChatThemes.PICKER_ORDER[slot];
+            ChatTheme theme = ChatThemes.THEMES[themeIndex];
+            float cellX = gridX + ui(slot * (THEME_CELL_W + THEME_GAP));
+            float cellY = gridY;
+            float cellW = ui(THEME_CELL_W);
+            float cellH = ui(THEME_CELL_H);
+            this.themeCellRects.add(new float[]{cellX, cellY, cellW, cellH});
+            this.themeCellIndices.add(themeIndex);
+            boolean hover = mouseX >= cellX && mouseX <= cellX + cellW
+                    && mouseY >= cellY && mouseY <= cellY + cellH;
+            boolean isSelected = themeIndex == selected;
+            ModernGraphics.fillRoundRect(graphics, cellX, cellY, cellW, cellH,
+                    ModernTheme.RADIUS_CARD,
+                    isSelected ? ModernTheme.CARD_BG_HOVER
+                            : hover ? ModernButton.blend(ModernTheme.CARD_BG, ModernTheme.CARD_BG_HOVER, 0.5F)
+                            : ModernTheme.CARD_BG);
+            if (isSelected || hover) {
+                ModernGraphics.strokeRoundRect(graphics, cellX + 0.5F, cellY + 0.5F,
+                        cellW - 1.0F, cellH - 1.0F, ModernTheme.RADIUS_CARD - 0.5F, ui(1.0F),
+                        isSelected ? ModernTheme.ACCENT : ModernTheme.STROKE_FOCUS);
+            }
+
+            // The miniature: the design's own window panel carrying a
+            // tiny players strip, an incoming and an outgoing bubble and
+            // the accent underline of the header
+            float previewX = cellX + ui(5.0F);
+            float previewY = cellY + ui(6.0F);
+            float previewW = cellW - ui(10.0F);
+            float previewH = ui(26.0F);
+            float radius = Math.min(theme.panelRadius * 0.45F, previewH * 0.5F);
+            ModernGraphics.fillRoundRect(graphics, previewX, previewY, previewW, previewH,
+                    radius, theme.panelBg);
+            ModernGraphics.strokeRoundRect(graphics, previewX + 0.5F, previewY + 0.5F,
+                    previewW - 1.0F, previewH - 1.0F, Math.max(radius - 0.5F, 0.0F),
+                    ui(1.0F), theme.panelStroke);
+            ModernGraphics.fillRoundRect(graphics, previewX + ui(3.0F), previewY + ui(3.0F),
+                    ui(16.0F), previewH - ui(6.0F), Math.min(radius * 0.6F, 4.0F), theme.sidebarBg);
+            ModernGraphics.fillRoundRect(graphics, previewX + ui(22.0F), previewY + ui(4.0F),
+                    ui(20.0F), ui(8.0F), 2.0F, theme.bubbleIncoming);
+            int outgoing = ModernButton.blend(theme.bubbleIncoming, theme.accent, 0.30F);
+            ModernGraphics.fillRoundRect(graphics, previewX + previewW - ui(28.0F),
+                    previewY + ui(14.0F), ui(22.0F), ui(8.0F), 2.0F, outgoing);
+            // The accent underline (full width of the miniature when the
+            // design draws it across the whole header)
+            float accentWidth = theme.headerAccentWidth == 0.0F ? 0.0F
+                    : theme.headerAccentWidth < 0.0F ? previewW - ui(6.0F)
+                    : Math.min(ui(theme.headerAccentWidth * 0.45F), previewW - ui(6.0F));
+            if (accentWidth > 0.0F) {
+                ModernGraphics.fillLine(graphics, previewX + ui(3.0F),
+                        previewY + previewH - ui(2.0F), previewX + ui(3.0F) + accentWidth,
+                        previewY + previewH - ui(2.0F), ui(1.5F), theme.headerAccent);
+            }
+
+            String label = theme.name + (themeIndex == 0 ? " (current)" : "");
+            float labelWidth = font.width(label, tiny);
+            font.draw(graphics, label, cellX + (cellW - labelWidth) * 0.5F,
+                    cellY + cellH - ui(8.0F), tiny,
+                    isSelected ? ModernTheme.TEXT : ModernTheme.TEXT_HINT);
+        }
     }
 
     /**
@@ -139,13 +318,13 @@ public class ProfileScreen extends EliteScreen {
         float centerX = this.panelX + this.panelWidth * 0.5F;
 
         font.drawCentered(graphics, "Avatar Frame (experimental)", centerX,
-                this.panelY + ui(278.0F) + font.ascent(small), small, ModernTheme.TEXT_DIM);
+                this.panelY + ui(461.0F) + font.ascent(small), small, ModernTheme.TEXT_DIM);
 
         int selected = ClientFrameStore.style();
         int frameColor = RankStyle.color(rank);
         float gridW = GRID_COLS * CELL_W + (GRID_COLS - 1) * CELL_GAP;
         float gridX = centerX - ui(gridW) * 0.5F;
-        float gridY = this.panelY + ui(292.0F);
+        float gridY = this.panelY + ui(473.0F);
         for (int i = 0; i < FrameStyles.COUNT; i++) {
             int column = i % GRID_COLS;
             int row = i / GRID_COLS;
@@ -153,8 +332,7 @@ public class ProfileScreen extends EliteScreen {
             float cellY = gridY + ui(row * (CELL_H + 9.0F));
             float cellW = ui(CELL_W);
             float cellH = ui(CELL_H);
-            float[] rect = new float[]{cellX, cellY, cellW, cellH};
-            this.frameCellRects.add(rect);
+            this.frameCellRects.add(new float[]{cellX, cellY, cellW, cellH});
             boolean hover = mouseX >= cellX && mouseX <= cellX + cellW
                     && mouseY >= cellY && mouseY <= cellY + cellH;
             boolean isSelected = i == selected;
@@ -187,6 +365,32 @@ public class ProfileScreen extends EliteScreen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
+            // 1. The sound preview cells play their candidate sound (a
+            // custom sound plays, so no vanilla click is wanted here -
+            // these cells are custom-drawn and never produced one)
+            for (int i = 0; i < this.soundCellRects.size(); i++) {
+                float[] rect = this.soundCellRects.get(i);
+                if (mouseX >= rect[0] && mouseX <= rect[0] + rect[2]
+                        && mouseY >= rect[1] && mouseY <= rect[1] + rect[3]) {
+                    UiSounds.playPreview(i);
+                    this.playingSound = i;
+                    this.playingSoundTime = System.currentTimeMillis();
+                    return true;
+                }
+            }
+            // 2. The theme cells select the chat design of the player
+            for (int i = 0; i < this.themeCellRects.size(); i++) {
+                float[] rect = this.themeCellRects.get(i);
+                if (mouseX >= rect[0] && mouseX <= rect[0] + rect[2]
+                        && mouseY >= rect[1] && mouseY <= rect[1] + rect[3]) {
+                    int themeIndex = this.themeCellIndices.get(i);
+                    ClientThemeStore.setTheme(themeIndex);
+                    showStatus("Chat theme: " + ChatThemes.THEMES[themeIndex].name,
+                            ModernTheme.TEXT_DIM);
+                    return true;
+                }
+            }
+            // 3. The frame cells keep their picker behavior
             for (int i = 0; i < this.frameCellRects.size(); i++) {
                 float[] rect = this.frameCellRects.get(i);
                 if (mouseX >= rect[0] && mouseX <= rect[0] + rect[2]

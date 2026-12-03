@@ -36,6 +36,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.slf4j.Logger;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 @Mod(EliteTeams.MOD_ID)
@@ -56,6 +57,20 @@ public class EliteTeams {
             DeferredRegister.create(Registries.SOUND_EVENT, MOD_ID);
     public static final Supplier<SoundEvent> UI_MENU_SOUND = SOUND_EVENTS.register("ui_menu",
             () -> SoundEvent.createVariableRangeEvent(id("ui_menu")));
+
+    // The experimental preview collection of the personal profile: nine
+    // extra candidate menu sounds the player can audition to pick the
+    // final one (see client/gui/UiSounds - the whole list is temporary)
+    public static final List<Supplier<SoundEvent>> UI_PREVIEW_SOUNDS = List.of(
+            SOUND_EVENTS.register("ui_s01_pop", () -> SoundEvent.createVariableRangeEvent(id("ui_s01_pop"))),
+            SOUND_EVENTS.register("ui_s02_wood", () -> SoundEvent.createVariableRangeEvent(id("ui_s02_wood"))),
+            SOUND_EVENTS.register("ui_s03_bubble", () -> SoundEvent.createVariableRangeEvent(id("ui_s03_bubble"))),
+            SOUND_EVENTS.register("ui_s04_bell", () -> SoundEvent.createVariableRangeEvent(id("ui_s04_bell"))),
+            SOUND_EVENTS.register("ui_s05_down", () -> SoundEvent.createVariableRangeEvent(id("ui_s05_down"))),
+            SOUND_EVENTS.register("ui_s06_arp", () -> SoundEvent.createVariableRangeEvent(id("ui_s06_arp"))),
+            SOUND_EVENTS.register("ui_s07_tick", () -> SoundEvent.createVariableRangeEvent(id("ui_s07_tick"))),
+            SOUND_EVENTS.register("ui_s08_glass", () -> SoundEvent.createVariableRangeEvent(id("ui_s08_glass"))),
+            SOUND_EVENTS.register("ui_s09_swipe", () -> SoundEvent.createVariableRangeEvent(id("ui_s09_swipe"))));
 
     public EliteTeams(IEventBus modEventBus) {
         modEventBus.addListener(this::registerPayloads);

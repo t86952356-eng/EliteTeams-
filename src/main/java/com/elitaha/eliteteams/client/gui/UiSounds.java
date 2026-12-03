@@ -5,20 +5,47 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
 
+import java.util.List;
+
 /**
- * The single UI sound of the mod: a soft short chime that plays when a
- * menu opens (the member permissions, the personal profile, the
- * invite, the settings and the requests screens, the member profile)
- * and when the leave-team warning appears. The warning uses a slightly
- * lower pitch so it reads as a caution while staying the same chime.
+ * Every UI sound of the mod routes through this class.
  *
- * Everything routes through this class - removing the feature means
- * deleting this class, its call sites, the registration block in
- * EliteTeams, sounds.json and the ogg file, nothing else.
+ * The menu chime (playMenu / playWarning) is the live sound of the mod's
+ * menus: a soft short chime that plays when a menu opens (the member
+ * permissions, the personal profile, the invite, the settings and the
+ * requests screens, the member profile) and when the leave-team warning
+ * appears. The warning uses a slightly lower pitch so it reads as a
+ * caution while staying the same chime.
+ *
+ * The preview list (PREVIEW_NAMES / playPreview) is a temporary feature
+ * of the personal profile: ten candidate menu sounds the player can
+ * audition by ear - entry 0 is the current chime, entries 1-9 are the
+ * generated candidates - so the final one can be picked and the rest
+ * dropped later.
+ *
+ * Removing the experimental parts later means deleting playPreview, the
+ * preview constants and the call site in the profile screen plus the
+ * UI_PREVIEW_SOUNDS registration, sounds.json entries and ogg files -
+ * nothing else.
  */
 public final class UiSounds {
     private UiSounds() {
     }
+
+    /**
+     * The ten audition entries of the personal profile preview grid.
+     */
+    public static final List<String> PREVIEW_NAMES = List.of(
+            "Current Chime",
+            "Soft Pop",
+            "Wood Tap",
+            "Bubble",
+            "Bell",
+            "Descend",
+            "Arpeggio",
+            "Tick",
+            "Glass Ping",
+            "Swipe");
 
     /**
      * The soft opening chime of a menu.
@@ -32,6 +59,36 @@ public final class UiSounds {
      */
     public static void playWarning() {
         play(0.85F);
+    }
+
+    /**
+     * Plays one of the preview entries (0 = the current menu chime,
+     * 1..9 = the generated candidates). Invalid indices do nothing.
+     */
+    public static void playPreview(int index) {
+        if (index == 0) {
+            playMenu();
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft == null || index < 1 || index > PREVIEW_NAMES.size() - 1) {
+            return;
+        }
+        SoundEvent sound = previewSound(index);
+        if (sound == null) {
+            return;
+        }
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F));
+    }
+
+    /**
+     * The registered sound event of a preview entry, or null.
+     */
+    private static SoundEvent previewSound(int index) {
+        if (index < 1 || index > EliteTeams.UI_PREVIEW_SOUNDS.size()) {
+            return null;
+        }
+        return EliteTeams.UI_PREVIEW_SOUNDS.get(index - 1).get();
     }
 
     private static void play(float pitch) {
