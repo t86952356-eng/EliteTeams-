@@ -34,6 +34,10 @@ public class ModernEditBox extends AbstractWidget {
     private int chatBackground;
     private int chatIdleStroke;
     private int chatActiveStroke;
+    // The frame and caret color while the field is focused (the search
+    // box of the join list uses the sky accent of that screen instead
+    // of the global orange)
+    private int focusColor = ModernTheme.STROKE_FOCUS;
 
     public ModernEditBox(int x, int y, int width, int height) {
         super(x, y, width, height, Component.empty());
@@ -68,6 +72,11 @@ public class ModernEditBox extends AbstractWidget {
 
     public ModernEditBox maxLength(int maxLength) {
         this.maxLength = maxLength;
+        return this;
+    }
+
+    public ModernEditBox focusColor(int color) {
+        this.focusColor = color;
         return this;
     }
 
@@ -245,7 +254,7 @@ public class ModernEditBox extends AbstractWidget {
         if (chatStyled) {
             strokeColor = writing ? this.chatActiveStroke : this.chatIdleStroke;
         } else {
-            strokeColor = this.isFocused() ? ModernTheme.STROKE_FOCUS : ModernTheme.STROKE;
+            strokeColor = this.isFocused() ? this.focusColor : ModernTheme.STROKE;
         }
         ModernGraphics.strokeRoundRect(graphics, getX() + 0.5F, getY() + 0.5F,
                 getWidth() - 1.0F, getHeight() - 1.0F,
@@ -291,7 +300,7 @@ public class ModernEditBox extends AbstractWidget {
                 // The caret follows the chat style's active color when the
                 // field is styled (the team chat message box), so it stays
                 // in the design's accent tone instead of the global one
-                int caretColor = chatStyled ? this.chatActiveStroke : ModernTheme.ACCENT;
+                int caretColor = chatStyled ? this.chatActiveStroke : this.focusColor;
                 ModernGraphics.fillLine(graphics, textX + caretOffset, getY() + 7.0F,
                         textX + caretOffset, getY() + getHeight() - 7.0F, 1.6F, caretColor);
             }

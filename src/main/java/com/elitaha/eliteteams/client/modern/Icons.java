@@ -34,7 +34,8 @@ public final class Icons {
         CLOCK,
         REPLY,
         SPEAKER,
-        MUTE
+        MUTE,
+        SEARCH
     }
 
     public static void draw(GuiGraphics graphics, Type type, float cx, float cy,
@@ -206,6 +207,17 @@ public final class Icons {
             }
             case SPEAKER -> speaker(graphics, cx, cy, size, color, thickness, false);
             case MUTE -> speaker(graphics, cx, cy, size, color, thickness, true);
+            case SEARCH -> {
+                // A magnifier: the lens on the upper left, the handle to
+                // the lower right
+                float lensR = half * 0.52F;
+                float lensCx = cx - half * 0.14F;
+                float lensCy = cy - half * 0.14F;
+                ModernGraphics.strokeRoundRect(graphics, lensCx - lensR, lensCy - lensR,
+                        lensR * 2.0F, lensR * 2.0F, lensR, thickness, color);
+                ModernGraphics.fillLine(graphics, lensCx + lensR * 0.62F, lensCy + lensR * 0.62F,
+                        cx + half * 0.55F, cy + half * 0.55F, thickness, color);
+            }
         }
     }
 
