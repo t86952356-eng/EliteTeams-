@@ -74,6 +74,7 @@ public class ProfileScreen extends EliteScreen {
         if (self != null) {
             rank = self.rank();
         }
+        boolean showIcon = self == null || self.showIcon();
 
         float faceSize = ui(52.0F);
         if (selfId != null) {
@@ -85,8 +86,8 @@ public class ProfileScreen extends EliteScreen {
                 ModernTheme.fs(ModernTheme.FONT_BIG), ModernTheme.TEXT);
         float sub = ModernTheme.fs(ModernTheme.FONT_SUB);
         RankStyle.drawLabel(font, graphics, rank, true,
-                centerX - RankStyle.labelWidth(font, rank, true, sub) * 0.5F,
-                this.panelY + ui(162.0F), sub);
+                centerX - RankStyle.labelWidth(font, rank, true, sub, showIcon) * 0.5F,
+                this.panelY + ui(162.0F), sub, 1.0F, showIcon);
 
         // Lifetime stats (live), work even without a team
         float statsY = this.panelY + ui(200.0F);

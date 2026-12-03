@@ -23,7 +23,8 @@ public final class ClientTeamState {
     public record Member(String name, UUID id, boolean owner, boolean online, boolean muted,
                          long playtimeMillis, long jumps, long deaths, int messages,
                          int rankId, boolean blockMessages, boolean canKick, boolean canMute,
-                         boolean canSettings, boolean canAccept, boolean canInvite) {
+                         boolean canSettings, boolean canAccept, boolean canInvite,
+                         boolean showIcon) {
 
         public TeamRank rank() {
             return rankById(rankId, owner);
@@ -132,7 +133,8 @@ public final class ClientTeamState {
                 MEMBERS.add(new Member(entry.name(), entry.id(), entry.owner(), entry.online(),
                         entry.muted(), entry.playtimeMillis(), entry.jumps(), entry.deaths(),
                         entry.messages(), entry.rankId(), entry.blockMessages(), entry.canKick(),
-                        entry.canMute(), entry.canSettings(), entry.canAccept(), entry.canInvite()));
+                        entry.canMute(), entry.canSettings(), entry.canAccept(), entry.canInvite(),
+                        entry.showIcon()));
             }
             for (TeamDataPayload.ChatEntry entry : payload.messages()) {
                 MESSAGES.add(new Message(entry.messageId(), entry.name(), entry.senderId(),
@@ -175,7 +177,8 @@ public final class ClientTeamState {
                         member.online(), member.muted(), member.playtimeMillis(), member.jumps(),
                         member.deaths(), member.messages() + 1, member.rankId(),
                         member.blockMessages(), member.canKick(), member.canMute(),
-                        member.canSettings(), member.canAccept(), member.canInvite()));
+                        member.canSettings(), member.canAccept(), member.canInvite(),
+                        member.showIcon()));
                 break;
             }
         }

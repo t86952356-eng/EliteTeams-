@@ -46,7 +46,8 @@ public record TeamDataPayload(
     public record MemberEntry(String name, UUID id, boolean owner, boolean online, boolean muted,
                               long playtimeMillis, long jumps, long deaths, int messages,
                               int rankId, boolean blockMessages, boolean canKick, boolean canMute,
-                              boolean canSettings, boolean canAccept, boolean canInvite) {
+                              boolean canSettings, boolean canAccept, boolean canInvite,
+                              boolean showIcon) {
     }
 
     public record ChatEntry(long messageId, String name, UUID senderId, boolean owner, int rankId,
@@ -104,6 +105,7 @@ public record TeamDataPayload(
                             TeamActionPayload.readVarLong(buffer),
                             TeamActionPayload.readVarInt(buffer),
                             TeamActionPayload.readVarInt(buffer),
+                            buffer.readBoolean(),
                             buffer.readBoolean(),
                             buffer.readBoolean(),
                             buffer.readBoolean(),
@@ -191,6 +193,7 @@ public record TeamDataPayload(
                     buffer.writeBoolean(entry.canSettings());
                     buffer.writeBoolean(entry.canAccept());
                     buffer.writeBoolean(entry.canInvite());
+                    buffer.writeBoolean(entry.showIcon());
                 }
                 TeamActionPayload.writeVarInt(buffer, payload.messages.size());
                 for (ChatEntry entry : payload.messages) {

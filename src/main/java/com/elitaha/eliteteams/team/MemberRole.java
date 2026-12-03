@@ -2,14 +2,17 @@ package com.elitaha.eliteteams.team;
 
 /**
  * One member's role inside a team: their rank plus the six individual
- * permission switches stored alongside it. Selecting a rank resets the
- * switches to that rank's defaults; the owner (or a Co-Owner) can then
- * flip individual switches on top of them.
+ * permission switches stored alongside it, and whether the member's rank
+ * shows its rank item icon wherever the rank name is painted. Selecting
+ * a rank resets the switches to that rank's defaults (and turns the
+ * rank item back on); the owner (or a Co-Owner) can then flip the
+ * individual switches on top of them.
  *
  * The switches are persisted as a small bitmask with the team itself.
  */
 public record MemberRole(TeamRank rank, boolean blockMessages, boolean kick,
-                         boolean mute, boolean settings, boolean accept, boolean invite) {
+                         boolean mute, boolean settings, boolean accept, boolean invite,
+                         boolean showIcon) {
 
     public static final int MASK_BLOCK_MESSAGES = 1;
     public static final int MASK_KICK = 1 << 1;
@@ -20,11 +23,11 @@ public record MemberRole(TeamRank rank, boolean blockMessages, boolean kick,
 
     /**
      * The default role of the given rank: its default permission set
-     * with the message block always off.
+     * with the message block always off and the rank item icon on.
      */
     public static MemberRole of(TeamRank rank) {
         return new MemberRole(rank, false, rank.defaultKick(), rank.defaultMute(),
-                rank.defaultSettings(), rank.defaultAccept(), rank.defaultInvite());
+                rank.defaultSettings(), rank.defaultAccept(), rank.defaultInvite(), true);
     }
 
     public int mask() {
@@ -46,6 +49,16 @@ public record MemberRole(TeamRank rank, boolean blockMessages, boolean kick,
                 (mask & MASK_MUTE) != 0,
                 (mask & MASK_SETTINGS) != 0,
                 (mask & MASK_ACCEPT) != 0,
-                (mask & MASK_INVITE) != 0);
+                (mask & MASK_INVITE) != 0,
+                true);
+    }
+
+    /**
+     * The same role with a different rank item visibility (the item
+     * drawn next to the rank name everywhere it appears).
+     */
+    public MemberRole withIcon(boolean show) {
+        return new MemberRole(rank, blockMessages, kick, mute, settings, accept,
+                invite, show);
     }
 }

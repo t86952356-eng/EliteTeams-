@@ -90,6 +90,7 @@ public class TeamActions {
             case TeamActionPayload.ACTION_MUTE -> muteMember(player, payload.s1(), payload.b1());
             case TeamActionPayload.ACTION_SET_RANK -> setMemberRank(player, payload.s1(), payload.i1());
             case TeamActionPayload.ACTION_SET_PERMS -> setMemberPerms(player, payload.s1(), payload.i1());
+            case TeamActionPayload.ACTION_SET_RANK_ICON -> setMemberRankIcon(player, payload.s1(), payload.b1());
             default -> {
             }
         }
@@ -189,7 +190,8 @@ public class TeamActions {
                 role.mute(),
                 role.settings(),
                 role.accept(),
-                role.invite());
+                role.invite(),
+                role.showIcon());
     }
 
     public static void sendSnapshot(ServerPlayer player, String status, int openScreen) {
@@ -772,6 +774,32 @@ public class TeamActions {
         team.setRole(targetId, MemberRole.fromMask(team.getRank(targetId), mask));
         manager.save();
         broadcastTeamSnapshot(team, player.getUUID(), "Permissions saved.",
+                TeamDataPayload.OPEN_NONE);
+    }
+
+    /**
+     * Shows or hides the item icon drawn next to a member's rank name
+     * everywhere it appears (owner or Co-Owner only, and only for
+     * members strictly below their own rank).
+     */
+    public static void setMemberRankIcon(ServerPlayer player, String targetUuidText, boolean show) {
+        TeamManager manager = EliteTeams.getTeamManager();
+        Team team = manager == null ? null : manager.getTeamOf(player.getUUID());
+        if (team == null || !canManageRoles(team, player.getUUID())) {
+            return;
+        }
+        UUID targetId = parseUuid(targetUuidText);
+        if (targetId == null || !team.isMember(targetId) || team.isOwner(targetId)) {
+            return;
+        }
+        if (!team.isOwner(player.getUUID())
+                && team.getRank(targetId).power() >= team.getRank(player.getUUID()).power()) {
+            return;
+        }
+        team.setRole(targetId, team.getRole(targetId).withIcon(show));
+        manager.save();
+        broadcastTeamSnapshot(team, player.getUUID(),
+                team.getMemberName(targetId) + (show ? " shows the rank item." : " hides the rank item."),
                 TeamDataPayload.OPEN_NONE);
     }
 

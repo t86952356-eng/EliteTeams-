@@ -29,7 +29,13 @@ import java.util.UUID;
  * granted). Selecting a rank sends it to the server, which resets the
  * member's individual permission switches to that rank's defaults.
  *
- * Under the rank row sit the six individual permission switches: block
+ * Under the rank row sits the rank item switch: whether the item icon
+ * of the member's rank (the nether star of the Owner, the diamond of
+ * the Elite and so on) shows next to the rank name everywhere it is
+ * painted. It is on by default for every rank and resets to on when
+ * the rank changes.
+ *
+ * Under it sit the six individual permission switches: block
  * messages, allow the kick button, allow the mute button, allow the
  * team settings, allow accepting join requests and allow the invite
  * menu. They start from the selected rank's defaults and can be flipped
@@ -41,7 +47,8 @@ public class MemberPermissionsScreen extends EliteScreen {
 
     private static final float RANK_ROW_Y = 52.0F;
     private static final float RANK_ROW_H = 32.0F;
-    private static final float TOGGLE_Y = 100.0F;
+    private static final float ICON_TOGGLE_Y = 100.0F;
+    private static final float TOGGLE_Y = 129.0F;
     private static final float TOGGLE_STEP = 27.0F;
     private static final float TOGGLE_H = 24.0F;
     private static final float DRAWER_ROW_H = 20.0F;
@@ -49,6 +56,9 @@ public class MemberPermissionsScreen extends EliteScreen {
     private final TeamChatScreen parent;
     private final UUID memberId;
     private float openAmount;
+
+    // The rank item visibility switch
+    private ModernToggleButton iconToggle;
 
     // The rank drawer (dropdown) state
     private boolean rankDrawerOpen;
@@ -94,6 +104,19 @@ public class MemberPermissionsScreen extends EliteScreen {
         this.toggles.clear();
         ClientTeamState.Member member = member();
         MemberRole role = roleOf(member);
+
+        // The rank item switch: whether the member's rank item icon
+        // shows next to their rank name (saved to the server at once)
+        this.iconToggle = new ModernToggleButton(
+                Math.round(this.panelX + ui(24.0F)),
+                Math.round(this.panelY + ui(ICON_TOGGLE_Y)),
+                Math.round(this.panelWidth - ui(48.0F)), Math.round(ui(TOGGLE_H)),
+                member == null || member.showIcon(),
+                (button, value) -> sendRankIcon(value));
+        this.iconToggle.label("Show rank item");
+        this.iconToggle.active = member != null;
+        this.addRenderableWidget(this.iconToggle);
+
         boolean[] values = {
                 role.blockMessages(), role.kick(), role.mute(),
                 role.settings(), role.accept(), role.invite()
@@ -131,7 +154,8 @@ public class MemberPermissionsScreen extends EliteScreen {
             return MemberRole.of(TeamRank.MEMBER);
         }
         return new MemberRole(member.rank(), member.blockMessages(), member.canKick(),
-                member.canMute(), member.canSettings(), member.canAccept(), member.canInvite());
+                member.canMute(), member.canSettings(), member.canAccept(), member.canInvite(),
+                member.showIcon());
     }
 
     /**
@@ -149,6 +173,13 @@ public class MemberPermissionsScreen extends EliteScreen {
     }
 
     /**
+     * Sends the rank item visibility switch after it changed.
+     */
+    private void sendRankIcon(boolean show) {
+        PacketDistributor.sendToServer(TeamActionPayload.setRankIcon(this.memberId, show));
+    }
+
+    /**
      * Selects a new rank: it is sent to the server (which resets the
      * permission switches to the rank's defaults) and applied locally at
      * once so the switches snap to their new defaults immediately.
@@ -162,6 +193,10 @@ public class MemberPermissionsScreen extends EliteScreen {
         };
         for (int i = 0; i < this.toggles.size(); i++) {
             this.toggles.get(i).setValue(values[i]);
+        }
+        // A rank change resets the rank item to the rank's default: on
+        if (this.iconToggle != null) {
+            this.iconToggle.setValue(true);
         }
         this.rankDrawerOpen = false;
     }
@@ -276,8 +311,10 @@ public class MemberPermissionsScreen extends EliteScreen {
             return;
         }
 
-        // The rank row: label + the member's rank chip + a small chevron
+        // The rank row: label + the member's rank chip (with the item
+        // icon when their role shows it) + a small chevron
         TeamRank rank = member.rank();
+        boolean showIcon = member.showIcon();
         float rowX = this.panelX + ui(24.0F);
         float rowY = this.panelY + ui(RANK_ROW_Y);
         float rowW = this.panelWidth - ui(48.0F);
@@ -294,11 +331,23 @@ public class MemberPermissionsScreen extends EliteScreen {
                 fade(ModernTheme.TEXT_DIM, alpha));
         float rankRight = rowX + rowW - ui(12.0F);
         RankStyle.drawLabel(font, graphics, rank, false,
-                rankRight - RankStyle.labelWidth(font, rank, false, text) - ui(12.0F),
-                baseline, text, alpha);
+                rankRight - RankStyle.labelWidth(font, rank, false, text, showIcon) - ui(12.0F),
+                baseline, text, alpha, showIcon);
         Icons.draw(graphics, Icons.Type.ARROW_DOWN, rowRightChevronX(rowX, rowW),
                 rowY + rowH * 0.5F, ui(9.0F), fade(ModernTheme.TEXT_DIM, alpha), 1.5F * this.uiScale);
         this.rankRowRect = new float[]{rowX, rowY, rowW, rowH};
+
+        // The live preview of the member's rank item next to the rank
+        // item switch label (dimmed while the switch is off)
+        if (this.iconToggle != null && RankStyle.icon(rank) != null) {
+            float toggleY = this.panelY + ui(ICON_TOGGLE_Y);
+            float toggleH = ui(TOGGLE_H);
+            float labelX = rowX;
+            float previewBaseline = toggleY + toggleH * 0.5F + font.ascent(text) * 0.5F;
+            float labelEnd = labelX + font.width("Show rank item", text);
+            RankStyle.drawIcon(graphics, rank, labelEnd + ui(6.0F), previewBaseline, text,
+                    !this.iconToggle.value());
+        }
     }
 
     private float rowRightChevronX(float rowX, float rowW) {

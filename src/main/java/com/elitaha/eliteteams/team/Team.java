@@ -295,6 +295,7 @@ public class Team {
             JsonObject role = new JsonObject();
             role.addProperty("rank", entry.getValue().rank().name());
             role.addProperty("mask", entry.getValue().mask());
+            role.addProperty("icon", entry.getValue().showIcon());
             rolesObject.add(entry.getKey().toString(), role);
         }
         object.add("roles", rolesObject);
@@ -350,8 +351,9 @@ public class Team {
                     JsonObject role = entry.getValue().getAsJsonObject();
                     TeamRank rank = TeamRank.valueOf(role.get("rank").getAsString());
                     int mask = role.has("mask") ? role.get("mask").getAsInt() : 0;
+                    boolean showIcon = !role.has("icon") || role.get("icon").getAsBoolean();
                     team.memberRoles.put(UUID.fromString(entry.getKey()),
-                            MemberRole.fromMask(rank, mask));
+                            MemberRole.fromMask(rank, mask).withIcon(showIcon));
                 } catch (Exception ignored) {
                     // A rank name that no longer exists falls back to Member
                     team.memberRoles.put(UUID.fromString(entry.getKey()),

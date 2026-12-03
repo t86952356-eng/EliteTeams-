@@ -370,32 +370,50 @@ public class TeamChatScreen extends EliteScreen {
                 && senderId.equals(minecraft.player.getUUID());
     }
 
+    /**
+     * Whether the sender's rank item icon shows next to their rank name:
+     * the live value of their role for current members, on by default
+     * for everyone else (for example old messages of members who left).
+     */
+    private boolean showRankIcon(UUID senderId) {
+        if (senderId == null) {
+            return true;
+        }
+        ClientTeamState.Member member = ClientTeamState.findMember(senderId);
+        return member == null || member.showIcon();
+    }
+
     private void openRequests() {
         if (this.minecraft != null) {
+            UiSounds.playMenu();
             this.minecraft.setScreen(new JoinRequestsScreen());
         }
     }
 
     private void openProfile() {
         if (this.minecraft != null) {
+            UiSounds.playMenu();
             this.minecraft.setScreen(new ProfileScreen());
         }
     }
 
     private void openSettings() {
         if (this.minecraft != null && selfCanSettings()) {
+            UiSounds.playMenu();
             this.minecraft.setScreen(new TeamSettingsScreen());
         }
     }
 
     private void openInvite() {
         if (this.minecraft != null && selfCanInvite()) {
+            UiSounds.playMenu();
             this.minecraft.setScreen(new InviteScreen());
         }
     }
 
     private void confirmLeave() {
         if (this.minecraft != null) {
+            UiSounds.playWarning();
             this.minecraft.setScreen(new ConfirmLeaveScreen(this));
         }
     }
@@ -462,7 +480,8 @@ public class TeamChatScreen extends EliteScreen {
         if (!system) {
             nameRowH = font.lineHeight(smallSize) + ui(3.0F);
             nameW = font.width(message.name(), smallSize)
-                    + ui(2.0F) + RankStyle.labelWidth(font, message.rank(), true, smallSize);
+                    + ui(2.0F) + RankStyle.labelWidth(font, message.rank(), true, smallSize,
+                    showRankIcon(message.senderId()));
         }
         // The milestone announcement shows the unlocked level with its
         // item icon on an extra line inside the system bubble
@@ -720,6 +739,7 @@ public class TeamChatScreen extends EliteScreen {
             switch (row) {
                 case 0 -> { // Profile: every member can use it
                     if (this.minecraft != null) {
+                        UiSounds.playMenu();
                         this.minecraft.setScreen(new MemberProfileScreen(this, member.id()));
                     }
                 }
@@ -729,6 +749,7 @@ public class TeamChatScreen extends EliteScreen {
                             && (ClientTeamState.isOwner
                             || member.rank().power() < selfRankPower())
                             && this.minecraft != null) {
+                        UiSounds.playMenu();
                         this.minecraft.setScreen(new MemberPermissionsScreen(this, member.id()));
                     }
                 }
@@ -957,10 +978,12 @@ public class TeamChatScreen extends EliteScreen {
         // with the middle of the face
         float nameBaseline = faceY + font.ascent(nameSize) + ui(2.5F);
         // White name with the rank in parentheses directly after it,
-        // painted in the rank's own color
+        // painted in the rank's own color, and the member's rank item
+        // icon after the parentheses (when their role shows it)
         float nameEnd = font.draw(graphics, member.name(), textX, nameBaseline,
                 nameSize, 0xFFFFFFFF);
-        RankStyle.drawLabel(font, graphics, rank, true, nameEnd + ui(2.0F), nameBaseline, nameSize);
+        RankStyle.drawLabel(font, graphics, rank, true, nameEnd + ui(2.0F),
+                nameBaseline, nameSize, 1.0F, member.showIcon());
 
         String playtime = ClientTeamState.formatPlaytime(ClientTeamState.livePlaytime(member));
         String stats = playtime + " - " + member.jumps() + " jumps - " + member.messages() + " msgs";
@@ -1149,22 +1172,24 @@ public class TeamChatScreen extends EliteScreen {
         if (member) {
             // Sender name with the rank in parentheses inside the bubble
             // (right-aligned rows place the pair against their right edge),
-            // the rank label painted in the rank's own color
+            // the rank label painted in the rank's own color with the
+            // sender's rank item icon after the parentheses
             TeamRank rank = message.rank();
+            boolean rankIcon = showRankIcon(message.senderId());
             if (layout.right()) {
-                float rankW = RankStyle.labelWidth(font, rank, true, smallSize);
+                float rankW = RankStyle.labelWidth(font, rank, true, smallSize, rankIcon);
                 float nameW = font.width(message.name(), smallSize);
                 font.draw(graphics, message.name(),
                         bubbleX + bubbleW - ui(BUBBLE_PAD) - nameW - ui(2.0F) - rankW,
                         lineY + font.ascent(smallSize) - ui(1.0F), smallSize, 0xFFFFFFFF);
                 RankStyle.drawLabel(font, graphics, rank, true,
                         bubbleX + bubbleW - ui(BUBBLE_PAD) - rankW,
-                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize);
+                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize, 1.0F, rankIcon);
             } else {
                 float nameEnd = font.draw(graphics, message.name(), textX,
                         lineY + font.ascent(smallSize) - ui(1.0F), smallSize, 0xFFFFFFFF);
                 RankStyle.drawLabel(font, graphics, rank, true, nameEnd + ui(2.0F),
-                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize);
+                        lineY + font.ascent(smallSize) - ui(1.0F), smallSize, 1.0F, rankIcon);
             }
             lineY += font.lineHeight(smallSize) + ui(3.0F);
         }

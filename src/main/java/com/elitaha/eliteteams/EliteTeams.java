@@ -11,9 +11,11 @@ import com.elitaha.eliteteams.team.TeamActions;
 import com.elitaha.eliteteams.team.TeamManager;
 import com.elitaha.eliteteams.team.TeamMessages;
 import com.mojang.logging.LogUtils;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -31,7 +33,10 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import org.slf4j.Logger;
+
+import java.util.function.Supplier;
 
 @Mod(EliteTeams.MOD_ID)
 public class EliteTeams {
@@ -46,8 +51,15 @@ public class EliteTeams {
     private static MinecraftServer server;
     private static long statSaveCounter;
 
+    // The soft UI chime of the mod's menus (see client/gui/UiSounds)
+    public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
+            DeferredRegister.create(Registries.SOUND_EVENT, MOD_ID);
+    public static final Supplier<SoundEvent> UI_MENU_SOUND = SOUND_EVENTS.register("ui_menu",
+            () -> SoundEvent.createVariableRangeEvent(id("ui_menu")));
+
     public EliteTeams(IEventBus modEventBus) {
         modEventBus.addListener(this::registerPayloads);
+        SOUND_EVENTS.register(modEventBus);
 
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> EliteTeamsCommand.register(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> onServerStarted(event));

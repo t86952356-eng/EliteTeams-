@@ -30,6 +30,7 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
     public static final String ACTION_MUTE = "mute";
     public static final String ACTION_SET_RANK = "set_rank";
     public static final String ACTION_SET_PERMS = "set_perms";
+    public static final String ACTION_SET_RANK_ICON = "set_rank_icon";
 
     public static final TeamActionPayload menu() {
         return new TeamActionPayload(ACTION_MENU, "", "", 0, false, false, false);
@@ -74,6 +75,13 @@ public record TeamActionPayload(String action, String s1, String s2, int i1, boo
      */
     public static final TeamActionPayload setPerms(UUID playerId, int mask) {
         return new TeamActionPayload(ACTION_SET_PERMS, playerId.toString(), "", mask, false, false, false);
+    }
+
+    /**
+     * Whether the member's rank shows its rank item icon.
+     */
+    public static final TeamActionPayload setRankIcon(UUID playerId, boolean show) {
+        return new TeamActionPayload(ACTION_SET_RANK_ICON, playerId.toString(), "", 0, show, false, false);
     }
 
     public static final TeamActionPayload accept(UUID playerId) {

@@ -1,15 +1,9 @@
-# EliteTeams v1.6.5
+# EliteTeams v1.6.6
 
-The full rank system arrives: every team member can now carry a rank with its own color, and the mod's chat notifications wear a new brand look. Plus a new team chat command and a lifetime death counter.
+Every rank now carries its own item icon, and the menus greet you with a soft new chime.
 
 ## Changes
 
-- Rank system: the member permissions menu (the heavy core button in the member drawer) now lets the owner and Co-Owners pick a rank for every member and fine-tune six individual switches - block messages, allow kick, allow mute, team settings, accept join requests and invite players. The switches snap to the rank's defaults the moment a rank is picked.
-- Ranks: Member (gray), Co-Owner (sky, everything the owner can do except deleting the team and handing out Co-Owner), Admin (red-orange, kick/mute/accept requests), Elite (yellow, mute only) and six cosmetic ranks that look great next to your name - Mekanism (sky), Energy Expert (orange), Engineering Expert (purple), Master Builder (blue and green letters), The Explorer (dark red) and Combat Master (red). The Owner rank stays bound to the team owner and can never be granted.
-- The rank now paints itself everywhere: next to the member name in the players list and inside every chat bubble in the rank's color, and the avatar frame of every member in the players list is drawn in their rank color.
-- The players list is ordered by rank: owner on top, then Co-Owners, Admins, Elite members and the rest.
-- New team chat command /States: shows your team states inside the conversation - the team name (nether star, team color), the type Private in orange or Public in green (eye of ender), the member count (player head) and the PVP state (diamond sword).
-- New stat: a lifetime death counter on every member profile, right under the jumps. It belongs to the player, not the team - leaving, joining or switching teams never resets it.
-- Every mod notification in the normal Minecraft chat now carries the new brand: a cyan star and "Elite" followed by your team's name in the team's color between white brackets (or a simple bracket when the message is not about a team). Team invitations and level milestones use the same look.
-- The member avatars in the players list returned to a clean outline frame, and the personal profile gained an experimental avatar frame picker: ten professional frame designs previewed live with your own face - pick the one you like and it applies to every member avatar in the list. This option is a trial and will be replaced later by the one design you settle on.
-- The paper item in the message box sits closer to the left edge and grew slightly, with the "Type a message" hint moving along with it.
+- Rank item icons: each rank shows its own Minecraft item right after the rank name, at the same size as the rank text, everywhere the rank is painted - the players list cards, the chat bubbles, the member profile, the personal profile and the permissions menu. Owner carries the nether star, Co-Owner the netherite ingot, Admin the wind charge, Elite the diamond, Mekanism the iron ingot, Energy Expert the redstone dust, Engineering Expert the map, Master Builder the oak planks and Combat Master the mace. The Explorer and the plain Member stay without an item.
+- New switch in the member permissions menu: "Show rank item" turns the item icon next to that member's rank on or off (on by default for every rank, and it returns to on when the rank changes). A small live preview of the member's current item sits right next to the switch.
+- A new UI sound: a soft two-note chime plays when a menu opens - the member permissions menu, the personal profile, the invite menu, the settings menu, the requests menu and the member profile - and when the leave-team warning appears (a slightly lower tone). The sound is an experimental feature: it can be removed again in a future update if it turns out to be annoying.

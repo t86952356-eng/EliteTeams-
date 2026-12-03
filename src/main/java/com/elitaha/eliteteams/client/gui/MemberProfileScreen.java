@@ -151,7 +151,7 @@ public class MemberProfileScreen extends EliteScreen {
         float nameBaseline = faceY + ui(12.0F) + font.ascent(sub);
         font.draw(graphics, member.name(), nameX, nameBaseline, sub, fade(0xFFFFFFFF, alpha));
         RankStyle.drawLabel(font, graphics, rank, true, nameX,
-                nameBaseline + font.lineHeight(small) + ui(2.0F), small, alpha);
+                nameBaseline + font.lineHeight(small) + ui(2.0F), small, alpha, member.showIcon());
 
         // Stats card
         float cardX = this.panelX + ui(24.0F);
@@ -169,8 +169,8 @@ public class MemberProfileScreen extends EliteScreen {
         font.draw(graphics, "Rank", labelX, cardY + ui(12.0F) + font.ascent(text),
                 text, fade(ModernTheme.TEXT_DIM, alpha));
         RankStyle.drawLabel(font, graphics, rank, false,
-                valueRight - RankStyle.labelWidth(font, rank, false, text),
-                cardY + ui(12.0F) + font.ascent(text), text, alpha);
+                valueRight - RankStyle.labelWidth(font, rank, false, text, member.showIcon()),
+                cardY + ui(12.0F) + font.ascent(text), text, alpha, member.showIcon());
 
         // Playtime (live)
         font.draw(graphics, "Played", labelX, cardY + ui(12.0F) + rowStep + font.ascent(text),
