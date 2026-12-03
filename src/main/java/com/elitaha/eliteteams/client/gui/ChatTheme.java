@@ -9,9 +9,9 @@ package com.elitaha.eliteteams.client.gui;
  *
  * The field order of the constructor (and of every theme definition):
  * name - panel (background, stroke, radius) - section surfaces
- * (sidebar, chat area, navbar) - cards and bubbles - message input and
- * reply bar - buttons - accent - text tones - lines, scrollbar and
- * popups - the header accent detail.
+ * (sidebar, chat area, navbar) - cards (background, hover, radius) and
+ * bubbles - message input and reply bar - buttons - accent - text
+ * tones - lines, scrollbar and popups - the header accent detail.
  */
 public final class ChatTheme {
     public final String name;
@@ -27,9 +27,11 @@ public final class ChatTheme {
     public final int chatAreaBg;
     public final int navbarBg;
 
-    // Member cards and message bubbles
+    // Member cards, the section surfaces and the member drawer: the
+    // corner radius shared by every card-like surface of the design
     public final int cardBg;
     public final int cardBgHover;
+    public final float cardRadius;
     public final int bubbleIncoming;
     public final float bubbleRadius;
     // An optional stroke around the own (outgoing) bubbles, 0 = none
@@ -76,7 +78,7 @@ public final class ChatTheme {
     public ChatTheme(String name,
                      int panelBg, int panelStroke, float panelRadius,
                      int sidebarBg, int chatAreaBg, int navbarBg,
-                     int cardBg, int cardBgHover,
+                     int cardBg, int cardBgHover, float cardRadius,
                      int bubbleIncoming, float bubbleRadius, int bubbleOutgoingStroke,
                      int inputBg, int inputIdleStroke, int inputActiveStroke,
                      float inputRadius, int replyBarBg, float replyBarRadius,
@@ -95,6 +97,7 @@ public final class ChatTheme {
         this.navbarBg = navbarBg;
         this.cardBg = cardBg;
         this.cardBgHover = cardBgHover;
+        this.cardRadius = cardRadius;
         this.bubbleIncoming = bubbleIncoming;
         this.bubbleRadius = bubbleRadius;
         this.bubbleOutgoingStroke = bubbleOutgoingStroke;
