@@ -1,0 +1,9 @@
+{
+  "version": "0.1.1",
+  "timestamp": "2026-11-29T10:35:52.383Z",
+  "type": "incremental",
+  "hash": "8c99db18ce275912356bbc162e64715b1154900a34c028072713ce860250fc8f",
+  "size": 686002176,
+  "downloadUrl": "https://github.com/OGMatrix/mcmodding-mcp/releases/download/v0.5.0/mcmodding-docs.db.zst",
+  "changelog": "Weekly update for v0.5.0"
+}
