@@ -48,3 +48,10 @@ tool-results/
 skills/
 download/
 javac.*.args
+
+# Local agent tooling (modding docs MCP server + its databases and query
+# helpers) - used in the dev environment only, never part of the mod
+tools/
+.data/
+scripts/mcp-query.mjs
+scripts/decompress-mappings.cjs
