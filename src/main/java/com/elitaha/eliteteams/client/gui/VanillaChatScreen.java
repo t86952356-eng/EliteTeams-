@@ -41,10 +41,13 @@ import java.util.List;
  *
  * The conversation keeps the messenger arrangement (your messages on
  * the right, everything received on the left, system announcements
- * like a member without a face) but renders square message plates
- * with hard borders instead of curved bubbles: no tails, no rounded
- * corners, no glow - the own plates carry a light team tint. Every
- * text line is drawn with the classic one-pixel drop shadow.
+ * like a member without a face) but renders message plates with hard
+ * pixel borders instead of curved bubbles: no tails, no smooth curves,
+ * no glow - the plate corners carry a two-step pixel staircase cut,
+ * the own plates carry a light team tint, and every whole row (the
+ * face and the plate together) keeps clear of the scrollbar groove at
+ * the right edge. Every text line is drawn with the classic one-pixel
+ * drop shadow.
  *
  * The message box is a sunken stone field whose frame lights up gold
  * while writing, with a green send button carrying a pixel arrow, the
@@ -65,7 +68,7 @@ public class VanillaChatScreen extends TeamChatScreen {
     private static final float MEMBER_SPACING = 5.0F;
     private static final float MEMBER_FACE = 36.0F;
     private static final float NAV_H = 30.0F;
-    // The chat geometry: a square face, a square plate, no tail
+    // The chat geometry: a square face, a pixel-round plate, no tail
     private static final float FACE_SIZE = 18.0F;
     private static final float FACE_GAP = 4.0F;
     private static final float PLATE_PAD = 6.0F;
@@ -73,6 +76,11 @@ public class VanillaChatScreen extends TeamChatScreen {
     private static final float REPLY_ARROW = 11.0F;
     private static final float STATES_ICON_PAD = 15.0F;
     private static final int MAX_LINES_PER_MESSAGE = 13;
+    // Every conversation row (the face, the plate, everything) keeps
+    // this clear of the chunky scrollbar groove hugging the right edge
+    // of the chat area, so the scroll level marker never covers a
+    // message unit on either side
+    private static final float SCROLL_CLEAR = 11.0F;
     // The input row (shared by the chat field and the sidebar buttons)
     private static final float SEND_W = 56.0F;
     // The member drawer
@@ -429,11 +437,12 @@ public class VanillaChatScreen extends TeamChatScreen {
         boolean right = isSelf(message.senderId());
         // Received member plates reserve room for the reply arrow in
         // their bottom-right corner; system announcements are centered
-        // members without a face
+        // members without a face. Every plate also keeps the scrollbar
+        // clear zone free, on both sides of the conversation
         float arrowRoom = !system && !right ? ui(REPLY_ARROW) + ui(3.0F) : 0.0F;
         float iconPad = system && isStatesPanel(message.text()) ? ui(STATES_ICON_PAD) : 0.0F;
         float availableText = chatWidth() - ui(FACE_SIZE) - ui(FACE_GAP) - ui(PLATE_PAD) * 2.0F
-                - iconPad - arrowRoom - ui(2.0F);
+                - iconPad - arrowRoom - ui(2.0F) - ui(SCROLL_CLEAR) - ui(3.0F);
         List<String> lines = font.splitLines(message.text(), availableText, fontSize);
         int lineCap = isTopRanking(message.text()) ? 128 : MAX_LINES_PER_MESSAGE;
         if (lines.size() > lineCap) {
@@ -471,7 +480,8 @@ public class VanillaChatScreen extends TeamChatScreen {
             maxLineWidth = Math.max(maxLineWidth, font.width(line, fontSize));
         }
         float contentWidth = Math.max(Math.max(nameW, maxLineWidth), levelW);
-        float plateW = Math.min(chatWidth() - ui(FACE_SIZE) - ui(FACE_GAP),
+        float plateW = Math.min(chatWidth() - ui(FACE_SIZE) - ui(FACE_GAP)
+                - ui(SCROLL_CLEAR) - ui(3.0F),
                 ui(PLATE_PAD) + iconPad + contentWidth + ui(PLATE_PAD) + arrowRoom);
         float plateH = ui(PLATE_PAD) + nameRowH
                 + lines.size() * font.lineHeight(fontSize) + levelLineH + ui(PLATE_PAD - 2.0F);
@@ -546,11 +556,11 @@ public class VanillaChatScreen extends TeamChatScreen {
 
     /**
      * One conversation row of the pixel design: a square face at the
-     * outer edge and a square hard-bordered plate next to it - your
-     * messages anchor on the right with your face at the far right,
-     * everything received anchors on the left, and system
-     * announcements arrive like a member without a face. The own
-     * plates carry a light tint of the team color.
+     * outer edge and a pixel-round hard-bordered plate next to it - your
+     * messages anchor on the right with your face clear of the scrollbar
+     * groove, everything received anchors on the left, and system
+     * announcements arrive like a member without a face. The own plates
+     * carry a light tint of the team color.
      */
     @Override
     protected void drawMessageCard(GuiGraphics graphics, ModernFont font, float chatX, float y,
@@ -566,7 +576,9 @@ public class VanillaChatScreen extends TeamChatScreen {
         float faceX;
         float plateX;
         if (layout.right()) {
-            faceX = chatX + chatWidth() - faceSize - ui(3.0F);
+            // The own whole unit (face + plate) shifts left of the
+            // scrollbar groove at the right edge of the conversation
+            faceX = chatX + chatWidth() - faceSize - ui(SCROLL_CLEAR);
             plateX = faceX - ui(FACE_GAP) - plateW;
         } else if (member) {
             faceX = chatX + ui(3.0F);
@@ -598,13 +610,14 @@ public class VanillaChatScreen extends TeamChatScreen {
             }
         }
 
-        // The plate: a flat stone square with a hard border; the own
-        // plates carry a light tint of the team color
+        // The plate: a pixel-round stone surface (the two-step staircase
+        // corner cut) with a hard border; the own plates carry a light
+        // tint of the team color
         int plateBody = layout.right() && member
                 ? ModernButton.blend(VanillaStyle.PLATE, ClientTeamState.teamColor, 0.22F)
                 : VanillaStyle.PLATE;
-        VanillaStyle.fill(graphics, plateX, plateY, plateW, plateH, plateBody);
-        VanillaStyle.pixelBorder(graphics, plateX, plateY, plateW, plateH, VanillaStyle.CARD_BORDER);
+        VanillaStyle.pixelRoundPlate(graphics, plateX, plateY, plateW, plateH,
+                plateBody, VanillaStyle.CARD_BORDER);
 
         // The sender's square pixel face next to the plate
         if (member) {
@@ -613,12 +626,12 @@ public class VanillaChatScreen extends TeamChatScreen {
         }
 
         // Jump flash: a golden hard border that fades out around the
-        // message a reply pointed at
+        // message a reply pointed at (the same pixel-round silhouette)
         if (message.messageId() == this.highlightMessageId) {
             float age = (System.currentTimeMillis() - this.highlightTime) / 1600.0F;
             if (age < 1.0F) {
                 int flash = fadeColor(VanillaStyle.GOLD, 1.0F - age);
-                VanillaStyle.pixelBorder(graphics, plateX - ui(2.0F), plateY - ui(2.0F),
+                VanillaStyle.pixelRoundRing(graphics, plateX - ui(2.0F), plateY - ui(2.0F),
                         plateW + ui(4.0F), plateH + ui(4.0F), flash);
             } else {
                 this.highlightMessageId = 0L;
@@ -694,12 +707,16 @@ public class VanillaChatScreen extends TeamChatScreen {
         }
 
         // The pixel reply arrow in the bottom-right corner of received
-        // member plates (never on your own messages or announcements)
+        // member plates (never on your own messages or announcements):
+        // the glyph's ink covers six of its eight grid rows, so the
+        // position and the hit zone follow that real ink height with the
+        // same 4px breathing room from the plate edges
         if (member && !layout.right()) {
+            float inkH = ui(REPLY_ARROW) * 0.75F;
             float arrowX = plateX + plateW - ui(REPLY_ARROW) - ui(4.0F);
-            float arrowY = plateY + plateH - ui(REPLY_ARROW) - ui(4.0F);
+            float arrowY = plateY + plateH - ui(4.0F) - inkH;
             float[] rect = new float[]{arrowX - ui(2.0F), arrowY - ui(2.0F),
-                    ui(REPLY_ARROW) + ui(4.0F), ui(REPLY_ARROW) + ui(4.0F)};
+                    ui(REPLY_ARROW) + ui(4.0F), inkH + ui(4.0F)};
             boolean hover = inside(rect, mouseX, mouseY);
             VanillaStyle.drawReplyArrow(graphics, arrowX, arrowY, ui(REPLY_ARROW),
                     hover ? VanillaStyle.GOLD : VanillaStyle.GRAY_DIM);
@@ -1000,10 +1017,12 @@ public class VanillaChatScreen extends TeamChatScreen {
             VanillaStyle.pixelBorder(graphics, rowX, rowY, rowW, ui(DRAWER_ROW_H),
                     fadeColor(VanillaStyle.CARD_BORDER, alpha));
             float iconSize = Math.min(ui(DRAWER_ROW_H) * 0.42F, 13.0F * this.uiScale);
-            // Real inventory-style item icon (the heavy core is a 3D
+            // Real inventory-style item icon drawn as a bare floating
+            // sprite (no dim plate behind it - the muted caption and
+            // body carry the disabled row alone; the heavy core is a 3D
             // block model, so it needs the item renderer)
             ItemIcons.drawItem(graphics, row.icon(), rowX + ui(7.0F),
-                    rowY + (ui(DRAWER_ROW_H) - iconSize) * 0.5F, iconSize, !row.enabled());
+                    rowY + (ui(DRAWER_ROW_H) - iconSize) * 0.5F, iconSize, false);
             float captionSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
             font.drawWithShadow(graphics, row.caption(), rowX + ui(24.0F),
                     rowY + ui(DRAWER_ROW_H) * 0.5F + font.ascent(captionSize) * 0.5F,

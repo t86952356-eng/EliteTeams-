@@ -22,11 +22,15 @@ import java.util.UUID;
  * one-pixel text drop shadow.
  *
  * The button can show a vanilla item sprite, the player's own square
- * pixel face or a small pixel glyph instead of / next to its label. It
- * reuses the shared edit box conventions of the mod (ModernFont for the
- * label, so Arabic stays shaped) while everything visible stays pixel
- * art. Buttons that play their own sound effect skip the vanilla UI
- * click so the two never stack, exactly like ModernButton.
+ * pixel face or a small pixel glyph instead of / next to its label. The
+ * item sprite is always drawn as a bare floating icon (never a dimmed
+ * plate behind it), and a disabled button keeps exactly the frame of
+ * the enabled one with muted colors, so every state of a row of these
+ * buttons reads as the very same size. It reuses the shared edit box
+ * conventions of the mod (ModernFont for the label, so Arabic stays
+ * shaped) while everything visible stays pixel art. Buttons that play
+ * their own sound effect skip the vanilla UI click so the two never
+ * stack, exactly like ModernButton.
  */
 public class PixelButton extends AbstractWidget {
     public interface OnPress {
@@ -172,15 +176,21 @@ public class PixelButton extends AbstractWidget {
 
         boolean pressed = this.active && System.currentTimeMillis() - this.pressTime < 140L;
         boolean hover = this.active && this.isHovered();
-        int fill = !this.active ? VanillaStyle.INNER_2 : pressed ? bodyPressed : hover ? bodyHover : body;
+        // The disabled button keeps the EXACT frame of the enabled one -
+        // same one-pixel border, same raised bevel, same body extent and
+        // the same icon and label spots - so the two states always read
+        // as precisely the same size; only the colors mute a touch
+        int fill = !this.active ? ModernButton.blend(body, 0xFF000000, 0.28F)
+                : pressed ? bodyPressed : hover ? bodyHover : body;
+        int bevelTop = !this.active ? ModernButton.blend(topLeft, 0xFF000000, 0.22F)
+                : pressed ? bottomRight : topLeft;
+        int bevelBottom = !this.active ? ModernButton.blend(bottomRight, 0xFF000000, 0.22F)
+                : pressed ? topLeft : bottomRight;
 
         VanillaStyle.pixelBorder(graphics, x, y, w, h, border);
         VanillaStyle.fill(graphics, x + 1, y + 1, w - 2, h - 2, fill);
         // The raised bevel inverts while pressed: the classic 3D press
-        if (this.active) {
-            VanillaStyle.bevel(graphics, x + 1, y + 1, w - 2, h - 2,
-                    pressed ? bottomRight : topLeft, pressed ? topLeft : bottomRight);
-        }
+        VanillaStyle.bevel(graphics, x + 1, y + 1, w - 2, h - 2, bevelTop, bevelBottom);
 
         ModernFont font = ModernFont.get();
         float scaledFontSize = ModernTheme.fs(this.fontSize);
@@ -197,8 +207,11 @@ public class PixelButton extends AbstractWidget {
             VanillaStyle.drawSendArrow(graphics, cursorX, y + (h - iconSize) * 0.5F, iconSize, color);
             cursorX += iconSize + spacing;
         } else if (this.itemIcon != null) {
+            // The item sprite stays a clean floating icon in both states:
+            // no dim rectangle behind it, the muted body and label carry
+            // the disabled look on their own
             ItemIcons.draw(graphics, this.itemIcon, cursorX, y + (h - iconSize) * 0.5F,
-                    iconSize, !this.active, false);
+                    iconSize, false, false);
             cursorX += iconSize + spacing;
         } else if (this.faceId != null) {
             VanillaStyle.drawPixelFace(graphics, this.faceId, this.faceName, cursorX,

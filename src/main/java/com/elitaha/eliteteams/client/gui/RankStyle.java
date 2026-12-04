@@ -13,8 +13,11 @@ import net.minecraft.resources.ResourceLocation;
  * flat color.
  *
  * Every rank also carries a rank item icon drawn right after the rank
- * name INSIDE the closing parenthesis (so a parenthesized label reads
- * "(Elite <diamond>)") at the size of the rank label's font: the nether
+ * name INSIDE the parentheses, tight against the closing one (so a
+ * parenthesized label reads "(Elite<diamond>)" with no gap between
+ * the item and the bracket) at the size of the rank label's font, and
+ * dipped a touch below the baseline so its optical middle lines up
+ * with the rank name instead of sitting high: the nether
  * star for the Owner, the netherite ingot for the Co-Owner, the wind
  * charge for the Admin, the diamond for the Elite, the iron ingot for
  * Mekanism, the redstone dust for the Energy Expert, the map for the
@@ -96,10 +99,12 @@ public final class RankStyle {
     }
 
     /**
-     * Draws the rank item icon after a label, bottom-aligned with the
-     * text baseline and sized to the rank label's font size. Returns
-     * the x position after the icon (unchanged when the rank carries
-     * no item or the icon is dimmed out by the caller).
+     * Draws the rank item icon after a label, sized to the rank label's
+     * font and nudged a touch below the text baseline so its optical
+     * center matches the rank name's (a fully baseline-aligned square
+     * reads as floating too high). Returns the x position after the
+     * icon (unchanged when the rank carries no item or the icon is
+     * dimmed out by the caller).
      */
     public static float drawIcon(GuiGraphics graphics, TeamRank rank,
                                  float x, float baseline, float size, boolean dimmed) {
@@ -107,7 +112,9 @@ public final class RankStyle {
         if (texture == null) {
             return x;
         }
-        ItemIcons.draw(graphics, texture, x + iconGap(size), baseline - size, size, dimmed, true);
+        float dip = size * 0.15F;
+        ItemIcons.draw(graphics, texture, x + iconGap(size), baseline - size + dip, size,
+                dimmed, true);
         return x + iconGap(size) + size;
     }
 
@@ -160,13 +167,10 @@ public final class RankStyle {
             cursor = font.draw(graphics, rank.display(), cursor, baseline, size,
                     fade(rank.colorA(), alpha));
         }
-        // The item icon sits INSIDE the closing parenthesis, separated
-        // from the rank name and from the ")" by the same small gap
+        // The item icon sits INSIDE the closing parenthesis, tight
+        // against it - no gap between the item and the bracket
         if (showIcon) {
             cursor = drawIcon(graphics, rank, cursor, baseline, size, false);
-            if (parentheses) {
-                cursor += iconGap(size);
-            }
         }
         if (parentheses) {
             cursor = font.draw(graphics, ")", cursor, baseline, size, fade(0xFFFFFFFF, alpha));
@@ -184,8 +188,8 @@ public final class RankStyle {
 
     /**
      * The width a rank label occupies (matching drawLabel): with
-     * parentheses the item icon and its gaps live between the rank
-     * name and the closing parenthesis.
+     * parentheses the item icon lives between the rank name and the
+     * closing bracket, tight against it.
      */
     public static float labelWidth(ModernFont font, TeamRank rank, boolean parentheses,
                                    float size, boolean showIcon) {
@@ -195,9 +199,6 @@ public final class RankStyle {
         float width = font.width(rank.display(), size);
         if (showIcon && icon(rank) != null) {
             width += iconWidth(rank, size);
-            if (parentheses) {
-                width += iconGap(size);
-            }
         }
         if (parentheses) {
             width += font.width("()", size);
@@ -234,11 +235,10 @@ public final class RankStyle {
             cursor = font.drawWithShadow(graphics, rank.display(), cursor, baseline, size,
                     fade(rank.colorA(), alpha));
         }
+        // The item icon sits INSIDE the closing parenthesis, tight
+        // against it - no gap between the item and the bracket
         if (showIcon) {
             cursor = drawIcon(graphics, rank, cursor, baseline, size, false);
-            if (parentheses) {
-                cursor += iconGap(size);
-            }
         }
         if (parentheses) {
             cursor = font.drawWithShadow(graphics, ")", cursor, baseline, size, fade(0xFFFFFFFF, alpha));

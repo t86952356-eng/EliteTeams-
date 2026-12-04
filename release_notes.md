@@ -1,3 +1,17 @@
+# EliteTeams v1.6.10
+
+The Vanilla chat look gets its first polish pass: six small precision fixes, all inside the classic pixel design.
+
+## Changes
+
+- The Profile / Settings / Invite buttons of the players list now keep exactly the same frame whether you may press them or not: a disabled button keeps the same one-pixel border, raised 3D bevel, body and icon spot as the enabled one and only mutes its colors, so the three always read as precisely the same size in both states.
+- The item icons of those buttons (and of the member drawer rows) lost their dark rounded backing square: the glow ink sac, the book and quill and the drawer items now float as bare sprites in both states.
+- Every chat message row - the sender's face, the name, the text and the message background together - now keeps clear of the chunky scrollbar groove hugging the right edge of the conversation, so the scroll level marker never covers a face or a plate on your own messages anymore.
+- The message backgrounds now carry pixel-rounded corners: a two-step pixel staircase cut on every corner, simple and tidy hard squares instead of smooth arcs, and the golden jump-flash border follows the same rounded silhouette.
+- The reply arrow of a received message was redrawn as a precise single-stroke reply glyph - a left-pointing arrow whose tail hooks down at its right end - with its hit zone matching the real ink.
+- The chat avatars are true squares now: the face blit, the fallback square and the frame all snap to the same integer square, so a fractional layout can never leave a one-pixel rectangle drift again.
+- The rank item sits tight against the closing bracket - no gap between the item and the parenthesis anywhere ranks appear (the players list, the chat, the profiles, the permissions menu) - and it dips slightly below the text baseline so its optical center lines up with the rank name instead of floating above it.
+
 # EliteTeams v1.6.9
 
 The team chat gets a second face: a full classic Minecraft look you can switch on from your personal profile.

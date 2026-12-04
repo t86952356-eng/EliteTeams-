@@ -14,7 +14,9 @@ import java.util.UUID;
  * chat design (the Vanilla theme picked in the personal profile).
  *
  * Everything here is flat pixel art: hard 1-2px borders and bevels, no
- * gradients, no rounded corners, no blur and no glow. The shared
+ * gradients, no smooth curves, no blur and no glow (the only corner
+ * softening anywhere is the two-step pixel staircase cut of the message
+ * plates, still pure hard squares). The shared
  * surfaces (the window panel, the lists, the input) are drawn as raised
  * or sunken stone rectangles with a 3D bevel - light edge on top/left
  * and dark edge on bottom/right for raised surfaces, the exact inverse
@@ -167,6 +169,78 @@ public final class VanillaStyle {
     }
 
     // ------------------------------------------------------------------
+    // Pixel-rounded corners (the message plates)
+    // ------------------------------------------------------------------
+
+    /**
+     * A flat rectangle whose corners are cut as a two-step pixel
+     * staircase (two pixels, then one): the way classic pixel
+     * interfaces read as gently rounded while staying pure hard
+     * squares - no smooth arcs, no anti-aliasing. Rows and columns snap
+     * to integers so the staircase is always crisp.
+     */
+    public static void pixelRoundFill(GuiGraphics graphics, float x, float y, float w, float h,
+                                      int color) {
+        int x0 = Math.round(x);
+        int y0 = Math.round(y);
+        int x1 = Math.round(x + w);
+        int y1 = Math.round(y + h);
+        if (x1 - x0 < 6 || y1 - y0 < 6) {
+            graphics.fill(x0, y0, x1, y1, color);
+            return;
+        }
+        graphics.fill(x0 + 2, y0, x1 - 2, y0 + 1, color);
+        graphics.fill(x0 + 1, y0 + 1, x1 - 1, y0 + 2, color);
+        graphics.fill(x0, y0 + 2, x1, y1 - 2, color);
+        graphics.fill(x0 + 1, y1 - 2, x1 - 1, y1 - 1, color);
+        graphics.fill(x0 + 2, y1 - 1, x1 - 2, y1, color);
+    }
+
+    /**
+     * The one-pixel hard frame of the pixel-round silhouette: a straight
+     * top and bottom edge, straight one-pixel sides and the two-step
+     * corner staircase connecting them (the border pixelRoundPlate
+     * wraps around its body).
+     */
+    public static void pixelRoundRing(GuiGraphics graphics, float x, float y, float w, float h,
+                                      int color) {
+        int x0 = Math.round(x);
+        int y0 = Math.round(y);
+        int x1 = Math.round(x + w);
+        int y1 = Math.round(y + h);
+        if (x1 - x0 < 7 || y1 - y0 < 7) {
+            pixelBorder(graphics, x, y, w, h, color);
+            return;
+        }
+        // Top edge and both of its staircase corners
+        graphics.fill(x0 + 2, y0, x1 - 2, y0 + 1, color);
+        graphics.fill(x0 + 1, y0 + 1, x0 + 3, y0 + 2, color);
+        graphics.fill(x1 - 3, y0 + 1, x1 - 1, y0 + 2, color);
+        graphics.fill(x0, y0 + 2, x0 + 2, y0 + 3, color);
+        graphics.fill(x1 - 2, y0 + 2, x1, y0 + 3, color);
+        // The straight side edges
+        graphics.fill(x0, y0 + 3, x0 + 1, y1 - 3, color);
+        graphics.fill(x1 - 1, y0 + 3, x1, y1 - 3, color);
+        // Bottom edge and both of its staircase corners
+        graphics.fill(x0, y1 - 3, x0 + 2, y1 - 2, color);
+        graphics.fill(x1 - 2, y1 - 3, x1, y1 - 2, color);
+        graphics.fill(x0 + 1, y1 - 2, x0 + 3, y1 - 1, color);
+        graphics.fill(x1 - 3, y1 - 2, x1 - 1, y1 - 1, color);
+        graphics.fill(x0 + 2, y1 - 1, x1 - 2, y1, color);
+    }
+
+    /**
+     * A pixel-round plate: the staircase-corners fill wrapped in the
+     * matching one-pixel hard frame - the message background of the
+     * conversation, simple and tidy.
+     */
+    public static void pixelRoundPlate(GuiGraphics graphics, float x, float y, float w, float h,
+                                       int body, int border) {
+        pixelRoundRing(graphics, x, y, w, h, border);
+        pixelRoundFill(graphics, x + 1.0F, y + 1.0F, w - 2.0F, h - 2.0F, body);
+    }
+
+    // ------------------------------------------------------------------
     // Faces and presence
     // ------------------------------------------------------------------
 
@@ -174,8 +248,12 @@ public final class VanillaStyle {
      * A square pixel skin face (the classic tab-list look): the face
      * region and the hat overlay of the 64x64 skin blitted edge to edge
      * with the skin's own crisp nearest filtering, framed by a hard
-     * one-pixel border. Without a skin it falls back to a dark square
-     * carrying the player's initial.
+     * one-pixel border. The blit, the fallback square and the frame all
+     * snap to the SAME integer square, so the face is always a precise
+     * square (rounding the position and the size independently used to
+     * leave a one-pixel rectangle drift on fractional layouts). Without
+     * a skin it falls back to a dark square carrying the player's
+     * initial.
      */
     public static void drawPixelFace(GuiGraphics graphics, UUID playerId, String name,
                                      float x, float y, float size, int fallbackColor) {
@@ -189,14 +267,19 @@ public final class VanillaStyle {
             graphics.blit(skin, px, py, ps, ps, 8.0F, 8.0F, 8, 8, 64, 64);
             graphics.blit(skin, px, py, ps, ps, 40.0F, 8.0F, 8, 8, 64, 64);
         } else {
-            fill(graphics, x, y, size, size, (fallbackColor & 0x33FFFFFF) | (fallbackColor & 0xFF000000));
+            graphics.fill(px, py, px + ps, py + ps,
+                    (fallbackColor & 0x33FFFFFF) | (fallbackColor & 0xFF000000));
             ModernFont font = ModernFont.get();
-            float fontSize = size * 0.55F;
+            float fontSize = ps * 0.55F;
             String initial = name == null || name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase();
-            font.draw(graphics, initial, x + (size - font.width(initial, fontSize)) * 0.5F,
-                    y + size * 0.5F + font.ascent(fontSize) * 0.5F, fontSize, 0xFFF2F3F5);
+            font.draw(graphics, initial, px + (ps - font.width(initial, fontSize)) * 0.5F,
+                    py + ps * 0.5F + font.ascent(fontSize) * 0.5F, fontSize, 0xFFF2F3F5);
         }
-        pixelBorder(graphics, x, y, size, size, 0xFF141414);
+        // The hard one-pixel frame drawn on that exact integer square
+        graphics.fill(px, py, px + ps, py + 1, 0xFF141414);
+        graphics.fill(px, py + ps - 1, px + ps, py + ps, 0xFF141414);
+        graphics.fill(px, py + 1, px + 1, py + ps - 1, 0xFF141414);
+        graphics.fill(px + ps - 1, py + 1, px + ps, py + ps - 1, 0xFF141414);
     }
 
     /**
@@ -281,15 +364,18 @@ public final class VanillaStyle {
     }
 
     /**
-     * The reply arrow of a received message plate: a left-pointing arrow
-     * with its tail bending down on the right.
+     * The reply arrow of a received message plate: a precise single-
+     * stroke left-pointing arrow whose tail hooks down at its right end
+     * - the classic reply glyph. The grid covers six of its eight rows
+     * of cells, so the ink is slightly wider than tall; the caller
+     * positions it by that real ink height.
      */
     public static void drawReplyArrow(GuiGraphics graphics, float x, float y, float size, int color) {
         boolean[][] grid = {
                 {false, true, false, false, false, false, false, false},
-                {false, true, true, true, true, true, true, false},
+                {true, true, true, true, true, true, true, false},
                 {false, true, false, false, false, false, true, false},
-                {false, true, false, false, false, false, false, false},
+                {false, false, false, false, false, false, true, false},
                 {false, false, false, false, false, false, true, false},
                 {false, false, false, false, false, false, true, false}
         };

@@ -324,7 +324,9 @@ public class ProfileScreen extends EliteScreen {
     /**
      * The miniature of the Vanilla design: a stone pixel panel with its
      * hard border, the dark-wood header strip with the golden crown
-     * mark, the players list strip and the two square message plates.
+     * mark, the players list strip and the two pixel-round message
+     * plates (the same two-step staircase corner cut as the real
+     * screen).
      */
     private void drawVanillaThemeMini(GuiGraphics graphics,
                                       float previewX, float previewY, float previewW, float previewH) {
@@ -342,16 +344,12 @@ public class ProfileScreen extends EliteScreen {
         // The players list strip
         VanillaStyle.fill(graphics, previewX + ui(3.0F), previewY + ui(9.0F),
                 ui(15.0F), previewH - ui(12.0F), VanillaStyle.INNER);
-        // An incoming and an outgoing square plate
-        VanillaStyle.fill(graphics, previewX + ui(21.0F), previewY + ui(10.0F),
-                ui(19.0F), ui(7.0F), VanillaStyle.PLATE);
-        VanillaStyle.pixelBorder(graphics, previewX + ui(21.0F), previewY + ui(10.0F),
-                ui(19.0F), ui(7.0F), VanillaStyle.CARD_BORDER);
+        // An incoming and an outgoing pixel-round plate
+        VanillaStyle.pixelRoundPlate(graphics, previewX + ui(21.0F), previewY + ui(10.0F),
+                ui(19.0F), ui(7.0F), VanillaStyle.PLATE, VanillaStyle.CARD_BORDER);
         int outgoing = ModernButton.blend(VanillaStyle.PLATE, VanillaStyle.GREEN, 0.25F);
-        VanillaStyle.fill(graphics, previewX + previewW - ui(26.0F), previewY + ui(19.0F),
-                ui(21.0F), ui(7.0F), outgoing);
-        VanillaStyle.pixelBorder(graphics, previewX + previewW - ui(26.0F), previewY + ui(19.0F),
-                ui(21.0F), ui(7.0F), VanillaStyle.CARD_BORDER);
+        VanillaStyle.pixelRoundPlate(graphics, previewX + previewW - ui(26.0F),
+                previewY + ui(19.0F), ui(21.0F), ui(7.0F), outgoing, VanillaStyle.CARD_BORDER);
     }
 
     /**
