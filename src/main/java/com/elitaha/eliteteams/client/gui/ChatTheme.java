@@ -3,7 +3,7 @@ package com.elitaha.eliteteams.client.gui;
 /**
  * One complete visual design of the team chat screen: the window panel,
  * the players list, the conversation, the widgets and every floating
- * element of that screen. All four designs live in ChatThemes; the
+ * element of that screen. All five designs live in ChatThemes; the
  * active one is a purely local preference of the player (see
  * ClientThemeStore).
  *
@@ -11,7 +11,15 @@ package com.elitaha.eliteteams.client.gui;
  * name - panel (background, stroke, radius) - section surfaces
  * (sidebar, chat area, navbar) - cards (background, hover, radius) and
  * bubbles - message input and reply bar - buttons - accent - text
- * tones - lines, scrollbar and popups - the header accent detail.
+ * tones - lines, scrollbar and popups - the header accent detail - the
+ * vanilla layout flag.
+ *
+ * The vanilla layout flag marks the one design that is not a recolor of
+ * the shared messenger layout but a complete classic-Minecraft rebuild
+ * of the screen (VanillaChatScreen): stone and wood pixel panels with
+ * hard borders and 3D bevels, square message plates and pixel faces. The
+ * other flag values are the marker only - every color of that rebuild
+ * lives in VanillaStyle.
  */
 public final class ChatTheme {
     public final String name;
@@ -75,6 +83,10 @@ public final class ChatTheme {
     public final int headerAccent;
     public final float headerAccentWidth;
 
+    // True only for the Vanilla design: the screen swaps its whole
+    // layout for the pixel rebuild instead of recoloring the shared one
+    public final boolean vanillaLayout;
+
     public ChatTheme(String name,
                      int panelBg, int panelStroke, float panelRadius,
                      int sidebarBg, int chatAreaBg, int navbarBg,
@@ -87,7 +99,7 @@ public final class ChatTheme {
                      int accent, int accentHover, int accentPressed, int textOnAccent,
                      int text, int textDim, int labelHint, int systemLabel,
                      int stroke, int scrollTrack, int scrollThumb, int popupBg,
-                     int headerAccent, float headerAccentWidth) {
+                     int headerAccent, float headerAccentWidth, boolean vanillaLayout) {
         this.name = name;
         this.panelBg = panelBg;
         this.panelStroke = panelStroke;
@@ -126,5 +138,6 @@ public final class ChatTheme {
         this.popupBg = popupBg;
         this.headerAccent = headerAccent;
         this.headerAccentWidth = headerAccentWidth;
+        this.vanillaLayout = vanillaLayout;
     }
 }

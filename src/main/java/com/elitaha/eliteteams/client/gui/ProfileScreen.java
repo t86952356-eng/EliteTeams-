@@ -27,11 +27,12 @@ import java.util.List;
  *   it - a tiny animated equalizer marks the one currently playing - so
  *   the best menu sound can be picked by ear before the list goes away.
  *
- * - The chat theme picker: four complete designs of the team chat
- *   screen (Aurora, Carbon, Royal and the current Modern design), each
- *   previewed as a miniature of its palette. Clicking one applies it to
- *   the whole chat screen (the choice is a local preference, saved on
- *   the client).
+ * - The chat theme picker: the five complete designs of the team chat
+ *   screen (Vanilla, Aurora, Carbon, Royal and the current Modern
+ *   design), each previewed as a miniature of its palette. Clicking one
+ *   applies it to the whole chat screen - the Vanilla design swaps in
+ *   the complete classic-Minecraft pixel rebuild - and the choice is a
+ *   local preference, saved on the client.
  *
  * - The avatar frame picker: a 5x2 grid of the ten frame designs, each
  *   previewed live with the player's own face inside it and painted in
@@ -48,10 +49,10 @@ public class ProfileScreen extends EliteScreen {
     private static final float CELL_GAP = 12.0F;
     private static final float FACE_PREVIEW = 22.0F;
 
-    // The theme picker row: 4 miniature previews side by side
-    private static final float THEME_CELL_W = 104.0F;
+    // The theme picker row: 5 miniature previews side by side
+    private static final float THEME_CELL_W = 84.0F;
     private static final float THEME_CELL_H = 50.0F;
-    private static final float THEME_GAP = 12.0F;
+    private static final float THEME_GAP = 8.0F;
 
     // How long the little equalizer of a previewing sound cell plays
     private static final long PLAYING_MARK_MS = 900L;
@@ -79,7 +80,7 @@ public class ProfileScreen extends EliteScreen {
 
     private void goBack() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new TeamChatScreen());
+            this.minecraft.setScreen(ChatScreens.chat());
         }
     }
 
@@ -219,12 +220,13 @@ public class ProfileScreen extends EliteScreen {
     }
 
     /**
-     * The chat theme picker: the four complete designs of the team chat
+     * The chat theme picker: the five complete designs of the team chat
      * screen as a row of miniature live previews (the window panel, the
      * players list strip, two bubbles and the accent underline of every
-     * design). Clicking one selects it and the whole chat screen follows
-     * it; the three new designs come first and the current classic one
-     * last.
+     * design - the Vanilla design shows its wood header and square
+     * pixel plates). Clicking one selects it and the whole chat screen
+     * follows it; the newest designs come first and the current classic
+     * one last.
      */
     private void renderThemePicker(GuiGraphics graphics, ModernFont font,
                                    int mouseX, int mouseY) {
@@ -267,33 +269,17 @@ public class ProfileScreen extends EliteScreen {
 
             // The miniature: the design's own window panel carrying a
             // tiny players strip, an incoming and an outgoing bubble and
-            // the accent underline of the header
+            // the accent underline of the header - the Vanilla design
+            // shows its stone panel, its wood header bar and its square
+            // pixel plates instead
             float previewX = cellX + ui(5.0F);
             float previewY = cellY + ui(6.0F);
             float previewW = cellW - ui(10.0F);
             float previewH = ui(26.0F);
-            float radius = Math.min(theme.panelRadius * 0.45F, previewH * 0.5F);
-            ModernGraphics.fillRoundRect(graphics, previewX, previewY, previewW, previewH,
-                    radius, theme.panelBg);
-            ModernGraphics.strokeRoundRect(graphics, previewX + 0.5F, previewY + 0.5F,
-                    previewW - 1.0F, previewH - 1.0F, Math.max(radius - 0.5F, 0.0F),
-                    ui(1.0F), theme.panelStroke);
-            ModernGraphics.fillRoundRect(graphics, previewX + ui(3.0F), previewY + ui(3.0F),
-                    ui(16.0F), previewH - ui(6.0F), Math.min(radius * 0.6F, 4.0F), theme.sidebarBg);
-            ModernGraphics.fillRoundRect(graphics, previewX + ui(22.0F), previewY + ui(4.0F),
-                    ui(20.0F), ui(8.0F), 2.0F, theme.bubbleIncoming);
-            int outgoing = ModernButton.blend(theme.bubbleIncoming, theme.accent, 0.30F);
-            ModernGraphics.fillRoundRect(graphics, previewX + previewW - ui(28.0F),
-                    previewY + ui(14.0F), ui(22.0F), ui(8.0F), 2.0F, outgoing);
-            // The accent underline (full width of the miniature when the
-            // design draws it across the whole header)
-            float accentWidth = theme.headerAccentWidth == 0.0F ? 0.0F
-                    : theme.headerAccentWidth < 0.0F ? previewW - ui(6.0F)
-                    : Math.min(ui(theme.headerAccentWidth * 0.45F), previewW - ui(6.0F));
-            if (accentWidth > 0.0F) {
-                ModernGraphics.fillLine(graphics, previewX + ui(3.0F),
-                        previewY + previewH - ui(2.0F), previewX + ui(3.0F) + accentWidth,
-                        previewY + previewH - ui(2.0F), ui(1.5F), theme.headerAccent);
+            if (theme.vanillaLayout) {
+                drawVanillaThemeMini(graphics, previewX, previewY, previewW, previewH);
+            } else {
+                drawThemeMini(graphics, theme, previewX, previewY, previewW, previewH);
             }
 
             String label = theme.name + (themeIndex == 0 ? " (current)" : "");
@@ -302,6 +288,70 @@ public class ProfileScreen extends EliteScreen {
                     cellY + cellH - ui(8.0F), tiny,
                     isSelected ? ModernTheme.TEXT : ModernTheme.TEXT_HINT);
         }
+    }
+
+    /**
+     * The miniature of a recolor design: rounded or sharp surfaces
+     * straight from the theme's own palette.
+     */
+    private void drawThemeMini(GuiGraphics graphics, ChatTheme theme,
+                               float previewX, float previewY, float previewW, float previewH) {
+        float radius = Math.min(theme.panelRadius * 0.45F, previewH * 0.5F);
+        ModernGraphics.fillRoundRect(graphics, previewX, previewY, previewW, previewH,
+                radius, theme.panelBg);
+        ModernGraphics.strokeRoundRect(graphics, previewX + 0.5F, previewY + 0.5F,
+                previewW - 1.0F, previewH - 1.0F, Math.max(radius - 0.5F, 0.0F),
+                ui(1.0F), theme.panelStroke);
+        ModernGraphics.fillRoundRect(graphics, previewX + ui(3.0F), previewY + ui(3.0F),
+                ui(16.0F), previewH - ui(6.0F), Math.min(radius * 0.6F, 4.0F), theme.sidebarBg);
+        ModernGraphics.fillRoundRect(graphics, previewX + ui(22.0F), previewY + ui(4.0F),
+                ui(20.0F), ui(8.0F), 2.0F, theme.bubbleIncoming);
+        int outgoing = ModernButton.blend(theme.bubbleIncoming, theme.accent, 0.30F);
+        ModernGraphics.fillRoundRect(graphics, previewX + previewW - ui(28.0F),
+                previewY + ui(14.0F), ui(22.0F), ui(8.0F), 2.0F, outgoing);
+        // The accent underline (full width of the miniature when the
+        // design draws it across the whole header)
+        float accentWidth = theme.headerAccentWidth == 0.0F ? 0.0F
+                : theme.headerAccentWidth < 0.0F ? previewW - ui(6.0F)
+                : Math.min(ui(theme.headerAccentWidth * 0.45F), previewW - ui(6.0F));
+        if (accentWidth > 0.0F) {
+            ModernGraphics.fillLine(graphics, previewX + ui(3.0F),
+                    previewY + previewH - ui(2.0F), previewX + ui(3.0F) + accentWidth,
+                    previewY + previewH - ui(2.0F), ui(1.5F), theme.headerAccent);
+        }
+    }
+
+    /**
+     * The miniature of the Vanilla design: a stone pixel panel with its
+     * hard border, the dark-wood header strip with the golden crown
+     * mark, the players list strip and the two square message plates.
+     */
+    private void drawVanillaThemeMini(GuiGraphics graphics,
+                                      float previewX, float previewY, float previewW, float previewH) {
+        // Stone panel with the near-black hard border
+        VanillaStyle.fill(graphics, previewX, previewY, previewW, previewH, VanillaStyle.PANEL);
+        VanillaStyle.pixelBorder(graphics, previewX, previewY, previewW, previewH,
+                VanillaStyle.BORDER);
+        // The wood header strip with the golden crown mark
+        VanillaStyle.fill(graphics, previewX + 1.0F, previewY + 1.0F, previewW - 2.0F, ui(6.0F),
+                VanillaStyle.WOOD);
+        VanillaStyle.fill(graphics, previewX + 1.0F, previewY + ui(6.0F), previewW - 2.0F, 1.0F,
+                VanillaStyle.WOOD_DARK);
+        VanillaStyle.fill(graphics, previewX + ui(4.0F), previewY + ui(2.0F), ui(3.0F), ui(3.0F),
+                VanillaStyle.GOLD);
+        // The players list strip
+        VanillaStyle.fill(graphics, previewX + ui(3.0F), previewY + ui(9.0F),
+                ui(15.0F), previewH - ui(12.0F), VanillaStyle.INNER);
+        // An incoming and an outgoing square plate
+        VanillaStyle.fill(graphics, previewX + ui(21.0F), previewY + ui(10.0F),
+                ui(19.0F), ui(7.0F), VanillaStyle.PLATE);
+        VanillaStyle.pixelBorder(graphics, previewX + ui(21.0F), previewY + ui(10.0F),
+                ui(19.0F), ui(7.0F), VanillaStyle.CARD_BORDER);
+        int outgoing = ModernButton.blend(VanillaStyle.PLATE, VanillaStyle.GREEN, 0.25F);
+        VanillaStyle.fill(graphics, previewX + previewW - ui(26.0F), previewY + ui(19.0F),
+                ui(21.0F), ui(7.0F), outgoing);
+        VanillaStyle.pixelBorder(graphics, previewX + previewW - ui(26.0F), previewY + ui(19.0F),
+                ui(21.0F), ui(7.0F), VanillaStyle.CARD_BORDER);
     }
 
     /**

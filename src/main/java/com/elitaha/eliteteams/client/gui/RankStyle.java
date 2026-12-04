@@ -204,4 +204,45 @@ public final class RankStyle {
         }
         return width;
     }
+
+    /**
+     * Same as drawLabel but every text pass carries the classic one-pixel
+     * drop shadow (ModernFont.drawWithShadow), for the pixel-art chat
+     * design. Item icons and the dual-color letter alternation behave
+     * exactly like the smooth variant.
+     */
+    public static float drawLabelShadow(ModernFont font, GuiGraphics graphics, TeamRank rank,
+                                        boolean parentheses, float x, float baseline, float size,
+                                        float alpha, boolean showIcon) {
+        if (rank == null) {
+            return x;
+        }
+        float cursor = x;
+        if (parentheses) {
+            cursor = font.drawWithShadow(graphics, "(", cursor, baseline, size, fade(0xFFFFFFFF, alpha));
+        }
+        if (rank.dualColor()) {
+            int colorA = fade(rank.colorA(), alpha);
+            int colorB = fade(rank.colorB(), alpha);
+            String name = rank.display();
+            for (int i = 0; i < name.length(); i++) {
+                String letter = name.substring(i, i + 1);
+                cursor = font.drawWithShadow(graphics, letter, cursor, baseline, size,
+                        (i & 1) == 0 ? colorA : colorB);
+            }
+        } else {
+            cursor = font.drawWithShadow(graphics, rank.display(), cursor, baseline, size,
+                    fade(rank.colorA(), alpha));
+        }
+        if (showIcon) {
+            cursor = drawIcon(graphics, rank, cursor, baseline, size, false);
+            if (parentheses) {
+                cursor += iconGap(size);
+            }
+        }
+        if (parentheses) {
+            cursor = font.drawWithShadow(graphics, ")", cursor, baseline, size, fade(0xFFFFFFFF, alpha));
+        }
+        return cursor;
+    }
 }

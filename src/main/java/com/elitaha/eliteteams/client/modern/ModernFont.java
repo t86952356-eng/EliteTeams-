@@ -726,6 +726,29 @@ public final class ModernFont {
     }
 
     /**
+     * Draws one line of text with the classic pixel drop shadow: the
+     * same text shifted one vanilla-font pixel down and to the right in
+     * the darkened shadow tone first, then the real text on top. Latin
+     * runs keep the vanilla pixel font, shaped Arabic runs keep their
+     * smooth renderer - both receive the shadow.
+     */
+    public float drawWithShadow(GuiGraphics graphics, String text, float x, float baselineY,
+                                float size, int color) {
+        float offset = vanillaScale(size);
+        draw(graphics, text, x + offset, baselineY + offset, size, shadowColor(color));
+        return draw(graphics, text, x, baselineY, size, color);
+    }
+
+    /**
+     * The vanilla drop shadow tone: a quarter of the text brightness
+     * with the original alpha kept (the exact formula the classic
+     * Minecraft font uses for its shadow).
+     */
+    public static int shadowColor(int color) {
+        return (color & 0xFF000000) | ((color & 0xFCFCFC) >>> 2);
+    }
+
+    /**
      * Draws horizontally centered text.
      */
     public void drawCentered(GuiGraphics graphics, String text, float centerX, float baselineY, float size, int color) {

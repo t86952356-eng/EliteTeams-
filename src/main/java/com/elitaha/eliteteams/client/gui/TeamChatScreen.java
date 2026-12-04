@@ -74,6 +74,12 @@ import java.util.UUID;
  * and the small details - the accent underline of the header and the
  * glow around the own bubbles - all read from ChatThemes.current().
  *
+ * The Vanilla design does not recolor this layout: it swaps it for the
+ * complete pixel rebuild (VanillaChatScreen), a subclass that keeps
+ * every interaction of this class - scrolling, replies, the drawer,
+ * the command suggestions, the permission gates and the network calls -
+ * while replacing the whole visual pipeline.
+ *
  * Clicking a member card opens the member drawer: four separate action
  * tiles sliding out next to the card with real Minecraft item icons -
  * Profile (book, everyone), Permissions (heavy core, owner only),
@@ -113,55 +119,59 @@ public class TeamChatScreen extends EliteScreen {
     // members section
     private static final float NAV_PAD = 5.0F;
 
-    private ModernEditBox input;
-    private float chatScroll;
-    private float chatTargetScroll;
-    private boolean followBottom = true;
-    private boolean snapScroll = true;
-    private float memberScroll;
-    private float memberTargetScroll;
+    // Fields and hook methods the vanilla rebuild shares with this
+    // layout: the interaction state (scrolling, reply, drawer, hit
+    // rectangles) and the permission gates live here once, while every
+    // visual method can be replaced by the pixel subclass.
+    protected ModernEditBox input;
+    protected float chatScroll;
+    protected float chatTargetScroll;
+    protected boolean followBottom = true;
+    protected boolean snapScroll = true;
+    protected float memberScroll;
+    protected float memberTargetScroll;
 
     // Reply state: the message being answered (null = normal mode),
     // keeping a short preview of its text for the reply bar
-    private record ReplyTarget(long messageId, String name, String preview) {
+    protected record ReplyTarget(long messageId, String name, String preview) {
     }
 
-    private ReplyTarget replyTarget;
-    private float[] replyCancelRect;
+    protected ReplyTarget replyTarget;
+    protected float[] replyCancelRect;
 
     // The member drawer
-    private UUID drawerMemberId;
-    private float drawerAmount;
-    private boolean drawerClosing;
-    private float[] drawerRect;
-    private final List<float[]> drawerRowRects = new ArrayList<>();
+    protected UUID drawerMemberId;
+    protected float drawerAmount;
+    protected boolean drawerClosing;
+    protected float[] drawerRect;
+    protected final List<float[]> drawerRowRects = new ArrayList<>();
 
     // Hit areas captured while rendering (checked on the next click)
-    private record CardHit(UUID memberId, float x, float y, float w, float h) {
+    protected record CardHit(UUID memberId, float x, float y, float w, float h) {
     }
 
-    private final List<CardHit> memberCardHits = new ArrayList<>();
-    private final Map<Long, float[]> replyArrowHits = new HashMap<>();
-    private final Map<Long, float[]> replyPreviewHits = new HashMap<>();
+    protected final List<CardHit> memberCardHits = new ArrayList<>();
+    protected final Map<Long, float[]> replyArrowHits = new HashMap<>();
+    protected final Map<Long, float[]> replyPreviewHits = new HashMap<>();
 
     // The team chat commands offered as suggestions: typing "/" in the
     // message box lists them above the input, each with a short gray
     // description, and clicking one types the full command into the box
-    private record ChatCommand(String label, String description) {
+    protected record ChatCommand(String label, String description) {
     }
 
-    private static final List<ChatCommand> CHAT_COMMANDS = List.of(
+    protected static final List<ChatCommand> CHAT_COMMANDS = List.of(
             new ChatCommand("/Top", "Show the top members by messages"),
             new ChatCommand("/States", "Show the team states"));
 
-    private record CommandHit(ChatCommand command, float x, float y, float w, float h) {
+    protected record CommandHit(ChatCommand command, float x, float y, float w, float h) {
     }
 
-    private final List<CommandHit> commandHits = new ArrayList<>();
+    protected final List<CommandHit> commandHits = new ArrayList<>();
 
     // Jump-to-message flash
-    private long highlightMessageId;
-    private long highlightTime;
+    protected long highlightMessageId;
+    protected long highlightTime;
 
     public TeamChatScreen() {
         super(Component.literal("Team Chat"), WIDTH, HEIGHT);
@@ -331,7 +341,7 @@ public class TeamChatScreen extends EliteScreen {
      * Whether the local player cannot write right now: muted by a
      * moderator or blocked through their role permissions.
      */
-    private boolean selfChatBlocked() {
+    protected boolean selfChatBlocked() {
         ClientTeamState.Member self = ClientTeamState.self();
         return self != null && (self.muted() || self.blockMessages());
     }
@@ -339,7 +349,7 @@ public class TeamChatScreen extends EliteScreen {
     /**
      * The message box hint reflects why the player cannot write.
      */
-    private String inputHint() {
+    protected String inputHint() {
         ClientTeamState.Member self = ClientTeamState.self();
         if (self == null) {
             return "Type a message...";
@@ -373,7 +383,7 @@ public class TeamChatScreen extends EliteScreen {
         return self != null && self.canMute();
     }
 
-    private boolean selfCanSettings() {
+    protected boolean selfCanSettings() {
         if (ClientTeamState.isOwner) {
             return true;
         }
@@ -381,7 +391,7 @@ public class TeamChatScreen extends EliteScreen {
         return self != null && self.canSettings();
     }
 
-    private boolean selfCanInvite() {
+    protected boolean selfCanInvite() {
         if (ClientTeamState.isOwner) {
             return true;
         }
@@ -389,7 +399,7 @@ public class TeamChatScreen extends EliteScreen {
         return self != null && self.canInvite();
     }
 
-    private boolean selfCanAccept() {
+    protected boolean selfCanAccept() {
         if (ClientTeamState.isOwner) {
             return true;
         }
@@ -400,7 +410,7 @@ public class TeamChatScreen extends EliteScreen {
     /**
      * Only the owner and the Co-Owners may open the permission menu.
      */
-    private boolean selfCanEditPerms() {
+    protected boolean selfCanEditPerms() {
         if (ClientTeamState.isOwner) {
             return true;
         }
@@ -408,7 +418,7 @@ public class TeamChatScreen extends EliteScreen {
         return self != null && self.rank() == TeamRank.CO_OWNER;
     }
 
-    private boolean isSelf(UUID senderId) {
+    protected boolean isSelf(UUID senderId) {
         Minecraft minecraft = Minecraft.getInstance();
         return minecraft.player != null && senderId != null
                 && senderId.equals(minecraft.player.getUUID());
@@ -419,7 +429,7 @@ public class TeamChatScreen extends EliteScreen {
      * the live value of their role for current members, on by default
      * for everyone else (for example old messages of members who left).
      */
-    private boolean showRankIcon(UUID senderId) {
+    protected boolean showRankIcon(UUID senderId) {
         if (senderId == null) {
             return true;
         }
@@ -427,42 +437,42 @@ public class TeamChatScreen extends EliteScreen {
         return member == null || member.showIcon();
     }
 
-    private void openRequests() {
+    protected void openRequests() {
         if (this.minecraft != null) {
             UiSounds.playMenu();
             this.minecraft.setScreen(new JoinRequestsScreen());
         }
     }
 
-    private void openProfile() {
+    protected void openProfile() {
         if (this.minecraft != null) {
             UiSounds.playMenu();
             this.minecraft.setScreen(new ProfileScreen());
         }
     }
 
-    private void openSettings() {
+    protected void openSettings() {
         if (this.minecraft != null && selfCanSettings()) {
             UiSounds.playMenu();
             this.minecraft.setScreen(new TeamSettingsScreen());
         }
     }
 
-    private void openInvite() {
+    protected void openInvite() {
         if (this.minecraft != null && selfCanInvite()) {
             UiSounds.playMenu();
             this.minecraft.setScreen(new InviteScreen());
         }
     }
 
-    private void confirmLeave() {
+    protected void confirmLeave() {
         if (this.minecraft != null) {
             UiSounds.playWarning();
             this.minecraft.setScreen(new ConfirmLeaveScreen(this));
         }
     }
 
-    private void sendMessage() {
+    protected void sendMessage() {
         String message = this.input == null ? "" : this.input.value().trim();
         if (message.isEmpty()) {
             return;
@@ -485,12 +495,12 @@ public class TeamChatScreen extends EliteScreen {
     // Layout measurement
     // ------------------------------------------------------------------
 
-    private record MessageLayout(List<String> lines, float bubbleW, float bubbleH,
+    protected record MessageLayout(List<String> lines, float bubbleW, float bubbleH,
                                  float rowH, boolean right, boolean system,
                                  float aboveH, float levelW) {
     }
 
-    private MessageLayout layoutMessage(ModernFont font, ClientTeamState.Message message) {
+    protected MessageLayout layoutMessage(ModernFont font, ClientTeamState.Message message) {
         float fontSize = ModernTheme.fs(ModernTheme.FONT_TEXT);
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
         // Bubbles of received member messages reserve room for the reply
@@ -556,7 +566,7 @@ public class TeamChatScreen extends EliteScreen {
                 right, system, aboveH, levelW);
     }
 
-    private float chatContentHeight(ModernFont font) {
+    protected float chatContentHeight(ModernFont font) {
         float total = 0.0F;
         for (ClientTeamState.Message message : ClientTeamState.MESSAGES) {
             total += layoutMessage(font, message).rowH() + ui(CARD_SPACING);
@@ -659,7 +669,7 @@ public class TeamChatScreen extends EliteScreen {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private boolean inside(float[] rect, double mouseX, double mouseY) {
+    protected boolean inside(float[] rect, double mouseX, double mouseY) {
         return mouseX >= rect[0] && mouseX <= rect[0] + rect[2]
                 && mouseY >= rect[1] && mouseY <= rect[1] + rect[3];
     }
@@ -724,7 +734,7 @@ public class TeamChatScreen extends EliteScreen {
      * flashes it for a moment: the scroll target moves to center the
      * original message and the view animates toward it smoothly.
      */
-    private void jumpToMessage(long messageId) {
+    protected void jumpToMessage(long messageId) {
         ModernFont font = ModernFont.get();
         float top = this.panelY + ui(TOP);
         float viewHeight = chatBottom() - top;
@@ -757,7 +767,7 @@ public class TeamChatScreen extends EliteScreen {
         }
     }
 
-    private ClientTeamState.Member drawerMember() {
+    protected ClientTeamState.Member drawerMember() {
         if (this.drawerMemberId == null) {
             return null;
         }
@@ -821,7 +831,7 @@ public class TeamChatScreen extends EliteScreen {
     /**
      * The local player's rank power for the drawer gating.
      */
-    private int selfRankPower() {
+    protected int selfRankPower() {
         if (ClientTeamState.isOwner) {
             return Integer.MAX_VALUE;
         }
@@ -833,7 +843,7 @@ public class TeamChatScreen extends EliteScreen {
      * Drawer gating: the kick button needs the kick permission and a
      * target strictly below the viewer's rank (never the owner).
      */
-    private boolean canDrawerKick(ClientTeamState.Member member) {
+    protected boolean canDrawerKick(ClientTeamState.Member member) {
         return selfCanKick() && !member.owner()
                 && member.rank().power() < selfRankPower();
     }
@@ -842,7 +852,7 @@ public class TeamChatScreen extends EliteScreen {
      * Drawer gating: the mute button needs the mute permission and a
      * target strictly below the viewer's rank (never the owner).
      */
-    private boolean canDrawerMute(ClientTeamState.Member member) {
+    protected boolean canDrawerMute(ClientTeamState.Member member) {
         return selfCanMute() && !member.owner()
                 && member.rank().power() < selfRankPower();
     }
@@ -896,7 +906,7 @@ public class TeamChatScreen extends EliteScreen {
      * next to the name were removed: the uppercase MEMBERS n/max label
      * under the name is the one counter that stays.)
      */
-    private void renderHeader(GuiGraphics graphics, ModernFont font, float x, float y) {
+    protected void renderHeader(GuiGraphics graphics, ModernFont font, float x, float y) {
         ChatTheme theme = ChatThemes.current();
         float titleSize = ModernTheme.fs(ModernTheme.FONT_TITLE);
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
@@ -946,7 +956,7 @@ public class TeamChatScreen extends EliteScreen {
         return this.panelX + ui(SIDEBAR_X_OFF) + sidebarWidth() + ui(4.0F);
     }
 
-    private void renderMembersSection(GuiGraphics graphics, ModernFont font) {
+    protected void renderMembersSection(GuiGraphics graphics, ModernFont font) {
         ChatTheme theme = ChatThemes.current();
         float sidebarX = sidebarX();
         float top = this.panelY + ui(TOP);
@@ -1015,7 +1025,7 @@ public class TeamChatScreen extends EliteScreen {
      * lifetime playtime (ticking live) and jump count directly under it.
      * Clicking the card opens the member drawer.
      */
-    private void drawMemberCard(GuiGraphics graphics, ModernFont font, float sidebarX,
+    protected void drawMemberCard(GuiGraphics graphics, ModernFont font, float sidebarX,
                                  float rowY, ClientTeamState.Member member) {
         ChatTheme theme = ChatThemes.current();
         boolean selected = member.id() != null && member.id().equals(this.drawerMemberId);
@@ -1066,7 +1076,7 @@ public class TeamChatScreen extends EliteScreen {
         }
     }
 
-    private void renderChatArea(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
+    protected void renderChatArea(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         ChatTheme theme = ChatThemes.current();
         float chatX = chatLeft();
         float top = this.panelY + ui(TOP);
@@ -1133,7 +1143,7 @@ public class TeamChatScreen extends EliteScreen {
      * without a profile: a bubble from the left under the purple System
      * label.
      */
-    private void drawMessageCard(GuiGraphics graphics, ModernFont font, float chatX, float y,
+    protected void drawMessageCard(GuiGraphics graphics, ModernFont font, float chatX, float y,
                                  MessageLayout layout, ClientTeamState.Message message,
                                  int mouseX, int mouseY) {
         if (y > this.panelY + this.panelHeight || y + layout.rowH() < this.panelY + ui(TOP)) {
@@ -1328,7 +1338,7 @@ public class TeamChatScreen extends EliteScreen {
      * color, so the key fact of every announcement reads at a glance:
      * "online" green, "kicked" red, "left" gray and "joined" sky.
      */
-    private static final Map<String, Integer> SYSTEM_KEYWORD_COLORS = Map.of(
+    protected static final Map<String, Integer> SYSTEM_KEYWORD_COLORS = Map.of(
             "online", ModernTheme.GREEN,
             "kicked", ModernTheme.RED,
             "left", ModernTheme.TEXT_DIM,
@@ -1338,7 +1348,7 @@ public class TeamChatScreen extends EliteScreen {
      * Whether a system message is the Top leaderboard published by the
      * Top //top command (its text starts with the fixed English title).
      */
-    private static boolean isTopRanking(String text) {
+    protected static boolean isTopRanking(String text) {
         return text != null && text.startsWith("Top Message Ranking");
     }
 
@@ -1346,7 +1356,7 @@ public class TeamChatScreen extends EliteScreen {
      * Whether a system message is the team states panel published by
      * the States //states command.
      */
-    private static boolean isStatesPanel(String text) {
+    protected static boolean isStatesPanel(String text) {
         return text != null && text.startsWith("Team States:");
     }
 
@@ -1401,7 +1411,7 @@ public class TeamChatScreen extends EliteScreen {
     /**
      * The value color of a States panel line.
      */
-    private static int statesValueColor(String line, String value) {
+    protected static int statesValueColor(String line, String value) {
         if (line.startsWith("Name:")) {
             return ClientTeamState.teamColor;
         }
@@ -1461,7 +1471,7 @@ public class TeamChatScreen extends EliteScreen {
      * The rank number at the start of a leaderboard line like
      * "3. Name (120 msgs)", or 0 when the line is not a rank entry.
      */
-    private static int leadingRank(String token) {
+    protected static int leadingRank(String token) {
         int dot = token.indexOf('.');
         if (dot <= 0) {
             return 0;
@@ -1478,7 +1488,7 @@ public class TeamChatScreen extends EliteScreen {
      * red, the second orange-red, the third purple, and every later
      * rank gray.
      */
-    private static int rankColor(int rank) {
+    protected static int rankColor(int rank) {
         return switch (rank) {
             case 1 -> ModernTheme.TOP_RANK_1;
             case 2 -> ModernTheme.TOP_RANK_2;
@@ -1491,7 +1501,7 @@ public class TeamChatScreen extends EliteScreen {
      * The color of a leaderboard title word: "Top" and "Message" in
      * sky, "Ranking" (with any punctuation) in gold.
      */
-    private static int titleTokenColor(String token) {
+    protected static int titleTokenColor(String token) {
         if (token.equals("Top") || token.equals("Message")) {
             return ModernTheme.ACCENT_SKY;
         }
@@ -1505,7 +1515,7 @@ public class TeamChatScreen extends EliteScreen {
      * The event color of a keyword token. Matching ignores trailing
      * punctuation, so "online." still counts as the word "online".
      */
-    private static Integer keywordColor(String token) {
+    protected static Integer keywordColor(String token) {
         String clean = token.toLowerCase(java.util.Locale.ROOT);
         while (!clean.isEmpty() && !Character.isLetterOrDigit(clean.charAt(clean.length() - 1))) {
             clean = clean.substring(0, clean.length() - 1);
@@ -1520,7 +1530,7 @@ public class TeamChatScreen extends EliteScreen {
      * description beside it; clicking a suggestion types the full
      * command into the message box.
      */
-    private void renderCommandsPopup(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
+    protected void renderCommandsPopup(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         this.commandHits.clear();
         if (this.input == null || selfChatBlocked()
                 || !this.input.value().startsWith("/")) {
@@ -1573,7 +1583,7 @@ public class TeamChatScreen extends EliteScreen {
      * viewer's own role permissions (and never apply to yourself or to
      * the team owner).
      */
-    private void renderDrawer(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
+    protected void renderDrawer(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         ClientTeamState.Member member = drawerMember();
         if (member == null) {
             this.drawerRect = null;
@@ -1672,7 +1682,7 @@ public class TeamChatScreen extends EliteScreen {
      * dynamic: it grows with the sentence it quotes (up to the width of
      * the message input box), so a short reply stays a short bar.
      */
-    private void renderReplyBar(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
+    protected void renderReplyBar(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         if (this.replyTarget == null) {
             this.replyCancelRect = null;
             return;
@@ -1728,7 +1738,7 @@ public class TeamChatScreen extends EliteScreen {
         this.replyCancelRect = rect;
     }
 
-    private void renderRequestsBadge(GuiGraphics graphics, ModernFont font, float x, float y) {
+    protected void renderRequestsBadge(GuiGraphics graphics, ModernFont font, float x, float y) {
         if (!selfCanAccept() || ClientTeamState.REQUESTS.isEmpty()) {
             return;
         }
@@ -1744,7 +1754,7 @@ public class TeamChatScreen extends EliteScreen {
                 ModernTheme.fs(ModernTheme.FONT_SMALL), 0xFFFFFFFF);
     }
 
-    private static int fadeColor(int color, float alpha) {
+    protected static int fadeColor(int color, float alpha) {
         int target = Math.round(Mth.clamp(alpha, 0.0F, 1.0F) * 255.0F) & 0xFF;
         return (target << 24) | (color & 0x00FFFFFF);
     }

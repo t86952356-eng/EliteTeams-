@@ -73,7 +73,7 @@ public class InviteScreen extends EliteScreen {
 
     private void goBack() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new TeamChatScreen());
+            this.minecraft.setScreen(ChatScreens.chat());
         }
     }
 

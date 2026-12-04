@@ -1,5 +1,6 @@
 package com.elitaha.eliteteams.client;
 
+import com.elitaha.eliteteams.client.gui.ChatScreens;
 import com.elitaha.eliteteams.client.gui.ClientTeamState;
 import com.elitaha.eliteteams.client.gui.CreateTeamScreen;
 import com.elitaha.eliteteams.client.gui.EliteScreen;
@@ -34,7 +35,7 @@ public final class ClientPayloadHandlers {
                                 ? new TeamScreen(inventory)
                                 : new TeamScreen());
                 case TeamDataPayload.OPEN_CREATE -> minecraft.setScreen(new CreateTeamScreen());
-                case TeamDataPayload.OPEN_CHAT -> minecraft.setScreen(new TeamChatScreen());
+                case TeamDataPayload.OPEN_CHAT -> minecraft.setScreen(ChatScreens.chat());
                 case TeamDataPayload.OPEN_JOIN -> minecraft.setScreen(new JoinTeamScreen());
                 default -> {
                 }

@@ -129,7 +129,7 @@ public abstract class EliteScreen extends Screen {
         if (this.minecraft != null && this.minecraft.level != null) {
             renderBlurredBackground(partialTick);
         }
-        graphics.fill(0, 0, this.width, this.height, ModernTheme.DIM_OVERLAY);
+        graphics.fill(0, 0, this.width, this.height, dimOverlayColor());
         if (!this.panelless) {
             ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
                     this.panelWidth, this.panelHeight, panelCornerRadius(), panelBackground());
@@ -160,6 +160,15 @@ public abstract class EliteScreen extends Screen {
 
     protected float panelCornerRadius() {
         return ModernTheme.RADIUS_PANEL;
+    }
+
+    /**
+     * The dim overlay painted over the blurred background. Screens with
+     * their own visual language deepen it (the vanilla pixel style uses
+     * a heavier night overlay).
+     */
+    protected int dimOverlayColor() {
+        return ModernTheme.DIM_OVERLAY;
     }
 
     @Override

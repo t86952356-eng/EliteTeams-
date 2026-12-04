@@ -1,3 +1,13 @@
+# EliteTeams v1.6.9
+
+The team chat gets a second face: a full classic Minecraft look you can switch on from your personal profile.
+
+## Changes
+
+- New "Vanilla" style in the Chat Theme section of the personal profile: the whole team chat screen - the window, the players list, the conversation, the buttons, the message box and every floating part of that screen - is rebuilt as a classic Minecraft GUI. Stone panels and a dark-wood header bar with hard pixel borders and 3D bevels, a golden team crown next to the team name, square message plates with square pixel skin faces, chunky square scrollbars, a green send button and text with the classic one-pixel drop shadow. No rounded corners, no gradients and no glow anywhere.
+- Picking any of the other designs (Modern, Aurora, Carbon, Royal) turns the new look off and brings back the familiar messenger style instantly - the switch is a local preference of your own game.
+- Every feature of the chat keeps working exactly the same in the new look: replies with their jump-to-message flash, the command suggestions, the member drawer, the colored system announcements, the Top leaderboard, the smooth scrolling and the live member stats.
+
 # EliteTeams v1.6.8
 
 The team browser got a full rebuild: finding the right team is now a search, not a scroll.
