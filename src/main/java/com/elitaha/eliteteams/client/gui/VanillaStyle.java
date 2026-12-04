@@ -53,6 +53,7 @@ public final class VanillaStyle {
     // Accents
     public static final int GOLD = 0xFFF5B800;
     public static final int GOLD_BRIGHT = 0xFFFFAA00;
+    public static final int GOLD_DARK = 0xFF8A6D1F;
     public static final int RED = 0xFFFF5555;
     public static final int GREEN = 0xFF55FF55;
     public static final int AQUA = 0xFF55FFFF;
