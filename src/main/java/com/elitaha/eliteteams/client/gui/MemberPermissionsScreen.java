@@ -45,23 +45,27 @@ public class MemberPermissionsScreen extends EliteScreen {
     private static final int WIDTH = 380;
     private static final int HEIGHT = 360;
 
-    private static final float RANK_ROW_Y = 52.0F;
-    private static final float RANK_ROW_H = 32.0F;
-    private static final float ICON_TOGGLE_Y = 100.0F;
-    private static final float TOGGLE_Y = 129.0F;
-    private static final float TOGGLE_STEP = 27.0F;
-    private static final float TOGGLE_H = 24.0F;
-    private static final float DRAWER_ROW_H = 20.0F;
+    // The shared geometry of the two designs (design units): the
+    // Vanilla rebuild reads the same constants
+    protected static final float RANK_ROW_Y = 52.0F;
+    protected static final float RANK_ROW_H = 32.0F;
+    protected static final float ICON_TOGGLE_Y = 100.0F;
+    protected static final float TOGGLE_Y = 129.0F;
+    protected static final float TOGGLE_STEP = 27.0F;
+    protected static final float TOGGLE_H = 24.0F;
+    protected static final float DRAWER_ROW_H = 20.0F;
 
-    private final TeamChatScreen parent;
-    private final UUID memberId;
-    private float openAmount;
+    protected final TeamChatScreen parent;
+    protected final UUID memberId;
+    protected float openAmount;
 
     // The rank item visibility switch
     private ModernToggleButton iconToggle;
 
-    // The rank drawer (dropdown) state
-    private boolean rankDrawerOpen;
+    // The rank drawer (dropdown) state: the shared field drives the
+    // open/closed flag (the Esc handler of the parent reads it), while
+    // the Vanilla rebuild keeps its own row rectangles
+    protected boolean rankDrawerOpen;
     private float[] rankRowRect;
     private final List<RankRow> rankRows = new ArrayList<>();
 
@@ -69,9 +73,10 @@ public class MemberPermissionsScreen extends EliteScreen {
                            float x, float y, float w, float h) {
     }
 
-    // The permission toggles in MemberRole bitmask order
+    // The permission toggles in MemberRole bitmask order (shared labels
+    // with the Vanilla rebuild)
     private final List<ModernToggleButton> toggles = new ArrayList<>();
-    private static final String[] TOGGLE_LABELS = {
+    protected static final String[] TOGGLE_LABELS = {
             "Block messages",
             "Allow kick",
             "Allow mute",
@@ -95,7 +100,7 @@ public class MemberPermissionsScreen extends EliteScreen {
         }
     }
 
-    private ClientTeamState.Member member() {
+    protected ClientTeamState.Member member() {
         return ClientTeamState.findMember(this.memberId);
     }
 
@@ -149,7 +154,7 @@ public class MemberPermissionsScreen extends EliteScreen {
      * The target member's current role (member entry or optimistic local
      * state while the snapshot is on its way).
      */
-    private MemberRole roleOf(ClientTeamState.Member member) {
+    protected MemberRole roleOf(ClientTeamState.Member member) {
         if (member == null) {
             return MemberRole.of(TeamRank.MEMBER);
         }
@@ -161,7 +166,7 @@ public class MemberPermissionsScreen extends EliteScreen {
     /**
      * Sends the full permission bitmask after one switch changed.
      */
-    private void sendPermissions(int changedIndex, boolean value) {
+    protected void sendPermissions(int changedIndex, boolean value) {
         int mask = 0;
         for (int i = 0; i < this.toggles.size(); i++) {
             boolean on = i == changedIndex ? value : this.toggles.get(i).value();
@@ -175,7 +180,7 @@ public class MemberPermissionsScreen extends EliteScreen {
     /**
      * Sends the rank item visibility switch after it changed.
      */
-    private void sendRankIcon(boolean show) {
+    protected void sendRankIcon(boolean show) {
         PacketDistributor.sendToServer(TeamActionPayload.setRankIcon(this.memberId, show));
     }
 
@@ -184,7 +189,7 @@ public class MemberPermissionsScreen extends EliteScreen {
      * permission switches to the rank's defaults) and applied locally at
      * once so the switches snap to their new defaults immediately.
      */
-    private void selectRank(TeamRank rank) {
+    protected void selectRank(TeamRank rank) {
         PacketDistributor.sendToServer(TeamActionPayload.setRank(this.memberId, rank.ordinal()));
         MemberRole defaults = MemberRole.of(rank);
         boolean[] values = {
@@ -201,7 +206,7 @@ public class MemberPermissionsScreen extends EliteScreen {
         this.rankDrawerOpen = false;
     }
 
-    private void close() {
+    protected void close() {
         if (this.minecraft != null) {
             this.minecraft.setScreen(this.parent);
         }
@@ -226,6 +231,7 @@ public class MemberPermissionsScreen extends EliteScreen {
                     if (mouseX >= row.x() && mouseX <= row.x() + row.w()
                             && mouseY >= row.y() && mouseY <= row.y() + row.h()) {
                         if (row.enabled()) {
+                            UiSounds.playClick();
                             selectRank(row.rank());
                         }
                         return true;
@@ -238,6 +244,7 @@ public class MemberPermissionsScreen extends EliteScreen {
             if (this.rankRowRect != null
                     && mouseX >= this.rankRowRect[0] && mouseX <= this.rankRowRect[0] + this.rankRowRect[2]
                     && mouseY >= this.rankRowRect[1] && mouseY <= this.rankRowRect[1] + this.rankRowRect[3]) {
+                UiSounds.playClick();
                 this.rankDrawerOpen = true;
                 return true;
             }
@@ -277,10 +284,10 @@ public class MemberPermissionsScreen extends EliteScreen {
         }
 
         // The permissions panel: a plain borderless surface - no outline
-        // and no shadow, matching the member profile dialog
-        ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
-                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
-                fade(ModernTheme.PANEL_BG, alpha));
+        // and no shadow, matching the member profile dialog. The Vanilla
+        // rebuild of this dialog overrides this hook to draw its stone
+        // and wood pixel panel instead.
+        drawPanelBackground(graphics, alpha);
 
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
@@ -289,6 +296,17 @@ public class MemberPermissionsScreen extends EliteScreen {
             drawRankDrawer(graphics, ModernFont.get(), mouseX, mouseY, alpha);
         }
         graphics.pose().popPose();
+    }
+
+    /**
+     * The floating panel surface of the dialog. The Vanilla pixel
+     * rebuild overrides this to draw the stone panel with its wood
+     * header instead of the modern rounded fill.
+     */
+    protected void drawPanelBackground(GuiGraphics graphics, float alpha) {
+        ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
+                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
+                fade(ModernTheme.PANEL_BG, alpha));
     }
 
     @Override
@@ -418,7 +436,7 @@ public class MemberPermissionsScreen extends EliteScreen {
     /**
      * The short gray description of a rank inside the drawer.
      */
-    private static String rankDescription(TeamRank rank) {
+    protected static String rankDescription(TeamRank rank) {
         return switch (rank) {
             case MEMBER -> "Standard member";
             case CO_OWNER -> "Owner rights, cannot delete the team";

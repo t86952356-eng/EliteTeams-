@@ -108,9 +108,9 @@ public class NavButton extends AbstractWidget {
 
     @Override
     public void playDownSound(SoundManager soundManager) {
-        if (!this.suppressVanillaClick) {
-            super.playDownSound(soundManager);
-        }
+        // The universal Tick click of the mod replaces the plain
+        // Minecraft UI click on every button (v1.7.0)
+        com.elitaha.eliteteams.client.gui.UiSounds.playClick();
     }
 
     @Override

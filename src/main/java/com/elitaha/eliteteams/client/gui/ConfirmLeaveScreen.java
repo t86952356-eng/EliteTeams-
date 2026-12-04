@@ -29,11 +29,11 @@ public class ConfirmLeaveScreen extends EliteScreen {
     private static final int WIDTH = 340;
     private static final int HEIGHT = 180;
 
-    private final TeamChatScreen parent;
-    private float openAmount;
-    private boolean closing;
-    private boolean finished;
-    private boolean leaveAfterClose;
+    protected final TeamChatScreen parent;
+    protected float openAmount;
+    protected boolean closing;
+    protected boolean finished;
+    protected boolean leaveAfterClose;
 
     public ConfirmLeaveScreen(TeamChatScreen parent) {
         super(Component.literal("Leave Team"), WIDTH, HEIGHT);
@@ -78,12 +78,12 @@ public class ConfirmLeaveScreen extends EliteScreen {
      * Animates the dialog out first; the screen only switches (and the
      * leave action is only sent) after the animation finished.
      */
-    private void close(boolean leave) {
+    protected void close(boolean leave) {
         this.closing = true;
         this.leaveAfterClose = leave;
     }
 
-    private void finishClose() {
+    protected void finishClose() {
         if (this.finished) {
             return;
         }
@@ -154,15 +154,25 @@ public class ConfirmLeaveScreen extends EliteScreen {
 
         // The small warning panel: a plain borderless surface - no outline
         // and no shadow, just the floating panel itself over the blurred
-        // chat behind it
-        ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
-                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
-                fade(ModernTheme.PANEL_BG, alpha));
+        // chat behind it. The Vanilla rebuild of this dialog overrides
+        // this hook to draw its stone and wood pixel panel instead.
+        drawPanelBackground(graphics, alpha);
 
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
         graphics.pose().popPose();
         graphics.pose().popPose();
+    }
+
+    /**
+     * The floating panel surface of the dialog. The Vanilla pixel
+     * rebuild overrides this to draw the stone panel with its wood
+     * header instead of the modern rounded fill.
+     */
+    protected void drawPanelBackground(GuiGraphics graphics, float alpha) {
+        ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
+                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
+                fade(ModernTheme.PANEL_BG, alpha));
     }
 
     @Override
@@ -208,14 +218,14 @@ public class ConfirmLeaveScreen extends EliteScreen {
         return (target << 24) | (color & 0x00FFFFFF);
     }
 
-    private static float easeOut(float t) {
+    protected static float easeOut(float t) {
         return 1.0F - (1.0F - t) * (1.0F - t);
     }
 
     /**
      * The member (excluding the owner) with the most lifetime playtime.
      */
-    private static String findMostActiveMember() {
+    protected static String findMostActiveMember() {
         UUID selfId = null;
         if (net.minecraft.client.Minecraft.getInstance().player != null) {
             selfId = net.minecraft.client.Minecraft.getInstance().player.getUUID();

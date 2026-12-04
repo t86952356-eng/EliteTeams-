@@ -1,5 +1,6 @@
 package com.elitaha.eliteteams.client.widget;
 
+import com.elitaha.eliteteams.client.gui.UiSounds;
 import com.elitaha.eliteteams.client.gui.VanillaStyle;
 import com.elitaha.eliteteams.client.modern.ItemIcons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
@@ -37,10 +38,11 @@ public class PixelButton extends AbstractWidget {
         void onPress(PixelButton button);
     }
 
-    /** The pixel glyph drawn instead of a label (the send arrow). */
+    /** The pixel glyph drawn instead of (or before) the label. */
     public enum Glyph {
         NONE,
-        SEND
+        SEND,
+        CHECK
     }
 
     /** The color families of the design: stone is the default. */
@@ -101,9 +103,10 @@ public class PixelButton extends AbstractWidget {
     }
 
     /**
-     * Marks this button as carrying its own click sound: the vanilla UI
-     * button click stays silent for it (the custom sound plays instead
-     * through the onPress handler).
+     * Marks this button as carrying its own click sound. Since the
+     * universal Tick click (v1.7.0) every mod button plays the Tick
+     * instead of the vanilla UI click, so this flag only documents the
+     * intent - the vanilla click is already silent for every button.
      */
     public PixelButton suppressVanillaClick() {
         this.suppressVanillaClick = true;
@@ -120,9 +123,9 @@ public class PixelButton extends AbstractWidget {
 
     @Override
     public void playDownSound(SoundManager soundManager) {
-        if (!this.suppressVanillaClick) {
-            super.playDownSound(soundManager);
-        }
+        // The universal Tick click of the mod replaces the plain
+        // Minecraft UI click on every button (v1.7.0)
+        UiSounds.playClick();
     }
 
     @Override
@@ -205,6 +208,10 @@ public class PixelButton extends AbstractWidget {
 
         if (this.glyph == Glyph.SEND) {
             VanillaStyle.drawSendArrow(graphics, cursorX, y + (h - iconSize) * 0.5F, iconSize, color);
+            cursorX += iconSize + spacing;
+        } else if (this.glyph == Glyph.CHECK) {
+            VanillaStyle.drawCheck(graphics, cursorX, y + (h - iconSize * 0.6F) * 0.5F,
+                    iconSize, color);
             cursorX += iconSize + spacing;
         } else if (this.itemIcon != null) {
             // The item sprite stays a clean floating icon in both states:

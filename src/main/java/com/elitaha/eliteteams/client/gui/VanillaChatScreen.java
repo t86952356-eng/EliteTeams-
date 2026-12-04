@@ -597,7 +597,7 @@ public class VanillaChatScreen extends TeamChatScreen {
             float labelBaseline = y + font.ascent(smallSize);
             if (layout.system()) {
                 font.drawWithShadow(graphics, "System", plateX, labelBaseline, smallSize,
-                        VanillaStyle.GOLD_BRIGHT);
+                        VanillaStyle.PURPLE);
             } else {
                 String preview = "Reply to \"" + message.replyPreview() + "\"";
                 float w = font.width(preview, smallSize);
@@ -612,8 +612,11 @@ public class VanillaChatScreen extends TeamChatScreen {
 
         // The plate: a pixel-round stone surface (the two-step staircase
         // corner cut) with a hard border; the own plates carry a light
-        // tint of the team color
-        int plateBody = layout.right() && member
+        // tint of the team color, and the system announcements carry
+        // their own slightly violet-tinted stone so they read apart from
+        // the member plates at a glance
+        int plateBody = layout.system() ? VanillaStyle.SYSTEM_PLATE
+                : layout.right() && member
                 ? ModernButton.blend(VanillaStyle.PLATE, ClientTeamState.teamColor, 0.22F)
                 : VanillaStyle.PLATE;
         VanillaStyle.pixelRoundPlate(graphics, plateX, plateY, plateW, plateH,

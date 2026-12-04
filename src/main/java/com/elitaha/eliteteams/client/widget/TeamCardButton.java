@@ -58,6 +58,13 @@ public class TeamCardButton extends AbstractWidget {
     }
 
     @Override
+    public void playDownSound(net.minecraft.client.sounds.SoundManager soundManager) {
+        // The universal Tick click of the mod replaces the plain
+        // Minecraft UI click on every clickable card (v1.7.0)
+        com.elitaha.eliteteams.client.gui.UiSounds.playClick();
+    }
+
+    @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         boolean usable = this.active;
         boolean hovered = usable && this.isHovered();

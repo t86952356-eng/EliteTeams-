@@ -447,14 +447,14 @@ public class TeamChatScreen extends EliteScreen {
     protected void openProfile() {
         if (this.minecraft != null) {
             UiSounds.playMenu();
-            this.minecraft.setScreen(new ProfileScreen());
+            this.minecraft.setScreen(ChatScreens.profile());
         }
     }
 
     protected void openSettings() {
         if (this.minecraft != null && selfCanSettings()) {
             UiSounds.playMenu();
-            this.minecraft.setScreen(new TeamSettingsScreen());
+            this.minecraft.setScreen(ChatScreens.settings());
         }
     }
 
@@ -468,7 +468,7 @@ public class TeamChatScreen extends EliteScreen {
     protected void confirmLeave() {
         if (this.minecraft != null) {
             UiSounds.playWarning();
-            this.minecraft.setScreen(new ConfirmLeaveScreen(this));
+            this.minecraft.setScreen(ChatScreens.confirmLeave(this));
         }
     }
 
@@ -617,6 +617,7 @@ public class TeamChatScreen extends EliteScreen {
             for (CommandHit hit : this.commandHits) {
                 if (mouseX >= hit.x() && mouseX <= hit.x() + hit.w()
                         && mouseY >= hit.y() && mouseY <= hit.y() + hit.h()) {
+                    UiSounds.playClick();
                     if (this.input != null) {
                         this.input.setValue(hit.command().label());
                     }
@@ -634,6 +635,7 @@ public class TeamChatScreen extends EliteScreen {
                 // member, anything else just closes it
                 CardHit card = cardAt(mouseX, mouseY);
                 if (card != null) {
+                    UiSounds.playClick();
                     openDrawer(card.memberId());
                 }
                 return true;
@@ -641,12 +643,14 @@ public class TeamChatScreen extends EliteScreen {
             // 2. The X of the reply bar cancels reply mode
             if (this.replyTarget != null && this.replyCancelRect != null
                     && inside(this.replyCancelRect, mouseX, mouseY)) {
+                UiSounds.playClick();
                 this.replyTarget = null;
                 return true;
             }
             // 3. The curved reply arrow of a received bubble
             for (Map.Entry<Long, float[]> hit : this.replyArrowHits.entrySet()) {
                 if (inside(hit.getValue(), mouseX, mouseY)) {
+                    UiSounds.playClick();
                     startReply(hit.getKey());
                     return true;
                 }
@@ -655,6 +659,7 @@ public class TeamChatScreen extends EliteScreen {
             // message it answered
             for (Map.Entry<Long, float[]> hit : this.replyPreviewHits.entrySet()) {
                 if (inside(hit.getValue(), mouseX, mouseY)) {
+                    UiSounds.playClick();
                     jumpToMessage(hit.getKey());
                     return true;
                 }
@@ -662,6 +667,7 @@ public class TeamChatScreen extends EliteScreen {
             // 5. Member cards open the member drawer
             CardHit card = cardAt(mouseX, mouseY);
             if (card != null) {
+                UiSounds.playClick();
                 openDrawer(card.memberId());
                 return true;
             }
@@ -793,8 +799,9 @@ public class TeamChatScreen extends EliteScreen {
             switch (row) {
                 case 0 -> { // Profile: every member can use it
                     if (this.minecraft != null) {
+                        UiSounds.playClick();
                         UiSounds.playMenu();
-                        this.minecraft.setScreen(new MemberProfileScreen(this, member.id()));
+                        this.minecraft.setScreen(ChatScreens.memberProfile(this, member.id()));
                     }
                 }
                 case 1 -> { // Permissions: owner and Co-Owners, never on
@@ -803,12 +810,14 @@ public class TeamChatScreen extends EliteScreen {
                             && (ClientTeamState.isOwner
                             || member.rank().power() < selfRankPower())
                             && this.minecraft != null) {
+                        UiSounds.playClick();
                         UiSounds.playMenu();
-                        this.minecraft.setScreen(new MemberPermissionsScreen(this, member.id()));
+                        this.minecraft.setScreen(ChatScreens.memberPermissions(this, member.id()));
                     }
                 }
                 case 2 -> { // Kick: needs the kick permission and a lower rank
                     if (canDrawerKick(member) && !self) {
+                        UiSounds.playClick();
                         PacketDistributor.sendToServer(TeamActionPayload.kick(member.id()));
                         closeDrawer();
                     }
@@ -816,6 +825,7 @@ public class TeamChatScreen extends EliteScreen {
                 case 3 -> { // Mute toggle: needs the mute permission and a
                     // lower rank, never yourself
                     if (canDrawerMute(member) && !self) {
+                        UiSounds.playClick();
                         PacketDistributor.sendToServer(TeamActionPayload.mute(member.id(), !member.muted()));
                         closeDrawer();
                     }
@@ -1191,8 +1201,11 @@ public class TeamChatScreen extends EliteScreen {
             }
         }
 
-        // The bubble itself: own messages carry a light team tint
-        int bubbleColor = layout.system() ? theme.bubbleIncoming
+        // The bubble itself: own messages carry a light team tint, and
+        // system announcements carry a light tint of their purple label
+        // color so they read just a touch apart from member bubbles
+        int bubbleColor = layout.system()
+                ? ModernButton.blend(theme.bubbleIncoming, theme.systemLabel, 0.13F)
                 : layout.right()
                 ? ModernButton.blend(theme.bubbleIncoming, ClientTeamState.teamColor, 0.22F)
                 : theme.bubbleIncoming;

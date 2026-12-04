@@ -49,6 +49,13 @@ public class FilterChip extends AbstractWidget {
     }
 
     @Override
+    public void playDownSound(net.minecraft.client.sounds.SoundManager soundManager) {
+        // The universal Tick click of the mod replaces the plain
+        // Minecraft UI click on every filter pill (v1.7.0)
+        com.elitaha.eliteteams.client.gui.UiSounds.playClick();
+    }
+
+    @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         boolean hovered = this.isHovered() && this.active;
         this.hoverAmount = Mth.lerp(0.3F, this.hoverAmount, hovered ? 1.0F : 0.0F);

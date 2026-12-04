@@ -10,6 +10,14 @@ import java.util.List;
 /**
  * Every UI sound of the mod routes through this class.
  *
+ * The universal click (playClick) is the Tick preview sound
+ * (ui_s07_tick, the seventh candidate of the preview list): it plays
+ * on EVERY button press of the mod - the modern buttons, the pixel
+ * buttons, the toggles, the nav buttons and the custom-drawn clickable
+ * cells - and replaces the plain Minecraft UI click everywhere in the
+ * mod's own interface, so one single crisp tick is the click sound of
+ * the whole UI.
+ *
  * The menu chime (playMenu / playWarning) is the live sound of the mod's
  * menus: a soft short chime that plays when a menu opens (the member
  * permissions, the personal profile, the invite, the settings and the
@@ -26,11 +34,17 @@ import java.util.List;
  * Removing the experimental parts later means deleting playPreview, the
  * preview constants and the call site in the profile screen plus the
  * UI_PREVIEW_SOUNDS registration, sounds.json entries and ogg files -
- * nothing else.
+ * nothing else (playClick survives by keeping the tick registration).
  */
 public final class UiSounds {
     private UiSounds() {
     }
+
+    /**
+     * The index of the Tick candidate inside the preview list (the
+     * seventh entry, ui_s07_tick) - the sound the universal click uses.
+     */
+    private static final int TICK_PREVIEW_INDEX = 6;
 
     /**
      * The ten audition entries of the personal profile preview grid.
@@ -52,6 +66,23 @@ public final class UiSounds {
      */
     public static void playMenu() {
         play(1.0F);
+    }
+
+    /**
+     * The universal click tick of the mod's UI: plays on every button
+     * press (see the class comment). Callers that already play their own
+     * sound on click (the sound preview cells of the profile) skip it.
+     */
+    public static void playClick() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft == null || TICK_PREVIEW_INDEX >= EliteTeams.UI_PREVIEW_SOUNDS.size()) {
+            return;
+        }
+        SoundEvent sound = EliteTeams.UI_PREVIEW_SOUNDS.get(TICK_PREVIEW_INDEX).get();
+        if (sound == null) {
+            return;
+        }
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F));
     }
 
     /**

@@ -23,11 +23,14 @@ public class TeamSettingsScreen extends EliteScreen {
     private static final int WIDTH = 640;
     private static final int HEIGHT = 440;
 
-    private String nameText;
-    private int selectedColor;
-    private boolean openTeam;
-    private boolean disablePvp;
-    private boolean lockRequests;
+    // Settings state shared with the Vanilla rebuild of this screen
+    // (VanillaTeamSettingsScreen rebuilds the layout but saves through
+    // the same fields and the same network action)
+    protected String nameText;
+    protected int selectedColor;
+    protected boolean openTeam;
+    protected boolean disablePvp;
+    protected boolean lockRequests;
     private ColorNameOption colorOption;
 
     public TeamSettingsScreen() {
@@ -139,13 +142,13 @@ public class TeamSettingsScreen extends EliteScreen {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    private void saveSettings() {
+    protected void saveSettings() {
         PacketDistributor.sendToServer(TeamActionPayload.update(
                 this.nameText == null ? "" : this.nameText.trim(),
                 this.selectedColor, this.openTeam, this.disablePvp, this.lockRequests));
     }
 
-    private void goBack() {
+    protected void goBack() {
         if (this.minecraft != null) {
             this.minecraft.setScreen(ChatScreens.chat());
         }

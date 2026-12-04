@@ -78,7 +78,7 @@ public class ProfileScreen extends EliteScreen {
                 .icon(Icons.Type.ARROW_LEFT));
     }
 
-    private void goBack() {
+    protected void goBack() {
         if (this.minecraft != null) {
             this.minecraft.setScreen(ChatScreens.chat());
         }
@@ -432,6 +432,7 @@ public class ProfileScreen extends EliteScreen {
                 if (mouseX >= rect[0] && mouseX <= rect[0] + rect[2]
                         && mouseY >= rect[1] && mouseY <= rect[1] + rect[3]) {
                     int themeIndex = this.themeCellIndices.get(i);
+                    UiSounds.playClick();
                     ClientThemeStore.setTheme(themeIndex);
                     showStatus("Chat theme: " + ChatThemes.THEMES[themeIndex].name,
                             ModernTheme.TEXT_DIM);
@@ -443,6 +444,7 @@ public class ProfileScreen extends EliteScreen {
                 float[] rect = this.frameCellRects.get(i);
                 if (mouseX >= rect[0] && mouseX <= rect[0] + rect[2]
                         && mouseY >= rect[1] && mouseY <= rect[1] + rect[3]) {
+                    UiSounds.playClick();
                     ClientFrameStore.setStyle(i);
                     showStatus("Frame design: " + FrameStyles.NAMES[i], ModernTheme.TEXT_DIM);
                     return true;

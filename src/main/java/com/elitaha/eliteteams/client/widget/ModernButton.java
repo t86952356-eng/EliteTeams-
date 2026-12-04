@@ -1,5 +1,6 @@
 package com.elitaha.eliteteams.client.widget;
 
+import com.elitaha.eliteteams.client.gui.UiSounds;
 import com.elitaha.eliteteams.client.modern.Icons;
 import com.elitaha.eliteteams.client.modern.ItemIcons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
@@ -96,9 +97,10 @@ public class ModernButton extends AbstractWidget {
     }
 
     /**
-     * Marks this button as carrying its own click sound: the vanilla UI
-     * button click stays silent for it (the custom sound plays instead
-     * through the onPress handler).
+     * Marks this button as carrying its own click sound. Since the
+     * universal Tick click (v1.7.0) every mod button plays the Tick
+     * instead of the vanilla UI click, so this flag only documents the
+     * intent - the vanilla click is already silent for every button.
      */
     public ModernButton suppressVanillaClick() {
         this.suppressVanillaClick = true;
@@ -115,9 +117,9 @@ public class ModernButton extends AbstractWidget {
 
     @Override
     public void playDownSound(SoundManager soundManager) {
-        if (!this.suppressVanillaClick) {
-            super.playDownSound(soundManager);
-        }
+        // The universal Tick click of the mod replaces the plain
+        // Minecraft UI click on every button (v1.7.0)
+        UiSounds.playClick();
     }
 
     @Override

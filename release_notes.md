@@ -1,3 +1,15 @@
+# EliteTeams v1.7.0
+
+The Vanilla look becomes the main theme of the mod: five more menus get the full classic Minecraft rebuild, one click sound rules them all, and system messages now stand apart.
+
+## Changes
+
+- Picking the Vanilla design in your personal profile now rebuilds five more menus in the classic pixel style, while picking any other design keeps them modern: the personal profile (stone window with a wood header, square pixel face, stats in a sunken plate and the three experimental pickers as pixel cells - the sound grid, the chat theme row and the avatar frame previews, each design drawn as a pixel frame in your rank color), the team settings (sunken name field with a gold frame while typing, a stone color row opening a dropdown of the twenty team colors, three pixel switches and a green Save button with a pixel check), the leave-team warning (red-titled wood header, warning lines with the heir in gold and the deletion warning in red, a red Leave and a stone Cancel button), the member profile (square pixel face with presence square, rank-colored stats list and the chat level line) and the member permissions panel (sunken rank row with a pixel chevron, a stone rank drawer with the current rank framed in gold, and seven pixel switches).
+- Every menu keeps working exactly the same in both looks - the same fields, the same saves, the same permission gates, the same animations.
+- New universal click sound: every button of the mod now plays the short Tick sound when pressed - the modern buttons, the pixel buttons, every switch, the nav buttons, the team cards, the filter pills and the color rows - instead of the plain Minecraft UI click. Menus that carry their own opening chime keep it on top of the tick.
+- System messages (team announcements) now read apart from member messages: their background carries a slight violet tint and their "System" label is purple, in every chat design.
+- New PixelToggleButton widget of the classic design: a chunky square switch in a sunken groove that turns green when on, snapping instantly between its two ends.
+
 # EliteTeams v1.6.10
 
 The Vanilla chat look gets its first polish pass: six small precision fixes, all inside the classic pixel design.

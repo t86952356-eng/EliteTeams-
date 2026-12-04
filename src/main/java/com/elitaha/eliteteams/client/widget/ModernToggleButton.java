@@ -1,5 +1,6 @@
 package com.elitaha.eliteteams.client.widget;
 
+import com.elitaha.eliteteams.client.gui.UiSounds;
 import com.elitaha.eliteteams.client.modern.Icons;
 import com.elitaha.eliteteams.client.modern.ModernFont;
 import com.elitaha.eliteteams.client.modern.ModernGraphics;
@@ -89,6 +90,13 @@ public class ModernToggleButton extends AbstractWidget {
         if (this.onToggle != null) {
             this.onToggle.onToggle(this, this.value);
         }
+    }
+
+    @Override
+    public void playDownSound(net.minecraft.client.sounds.SoundManager soundManager) {
+        // The universal Tick click of the mod replaces the plain
+        // Minecraft UI click on every switch (v1.7.0)
+        UiSounds.playClick();
     }
 
     @Override

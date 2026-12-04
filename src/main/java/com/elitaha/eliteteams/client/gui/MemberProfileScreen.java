@@ -28,9 +28,9 @@ public class MemberProfileScreen extends EliteScreen {
     private static final int WIDTH = 400;
     private static final int HEIGHT = 340;
 
-    private final TeamChatScreen parent;
-    private final UUID memberId;
-    private float openAmount;
+    protected final TeamChatScreen parent;
+    protected final UUID memberId;
+    protected float openAmount;
 
     public MemberProfileScreen(TeamChatScreen parent, UUID memberId) {
         super(Component.literal("Member Profile"), WIDTH, HEIGHT);
@@ -59,7 +59,7 @@ public class MemberProfileScreen extends EliteScreen {
                 .itemIcon(ItemIcons.OAK_DOOR));
     }
 
-    private void close() {
+    protected void close() {
         if (this.minecraft != null) {
             this.minecraft.setScreen(this.parent);
         }
@@ -70,7 +70,7 @@ public class MemberProfileScreen extends EliteScreen {
         close();
     }
 
-    private ClientTeamState.Member member() {
+    protected ClientTeamState.Member member() {
         if (this.memberId == null) {
             return null;
         }
@@ -115,14 +115,24 @@ public class MemberProfileScreen extends EliteScreen {
 
         // The profile panel: a plain borderless surface - no outline and
         // no shadow, just the floating panel itself over the blurred chat
-        // behind it
-        ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
-                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
-                fade(ModernTheme.PANEL_BG, alpha));
+        // behind it. The Vanilla rebuild of this dialog overrides this
+        // hook to draw its stone and wood pixel panel instead.
+        drawPanelBackground(graphics, alpha);
 
         renderContent(graphics, mouseX, mouseY, partialTick);
         renderWidgetsLayer(graphics, mouseX, mouseY, partialTick);
         graphics.pose().popPose();
+    }
+
+    /**
+     * The floating panel surface of the dialog. The Vanilla pixel
+     * rebuild overrides this to draw the stone panel with its wood
+     * header instead of the modern rounded fill.
+     */
+    protected void drawPanelBackground(GuiGraphics graphics, float alpha) {
+        ModernGraphics.fillRoundRect(graphics, this.panelX, this.panelY,
+                this.panelWidth, this.panelHeight, ModernTheme.RADIUS_PANEL,
+                fade(ModernTheme.PANEL_BG, alpha));
     }
 
     @Override

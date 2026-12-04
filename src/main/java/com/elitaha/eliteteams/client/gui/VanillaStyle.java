@@ -59,6 +59,12 @@ public final class VanillaStyle {
     public static final int RED = 0xFFFF5555;
     public static final int GREEN = 0xFF55FF55;
     public static final int AQUA = 0xFF55FFFF;
+    // The purple of the System speaker of the announcements (the same
+    // tone the Vanilla chat theme entry carries) and the slightly
+    // violet-tinted stone of the system message plates - a touch apart
+    // from the member plates so announcements read at a glance
+    public static final int PURPLE = 0xFFAA55FF;
+    public static final int SYSTEM_PLATE = 0xFF3B3147;
 
     // Text tones
     public static final int WHITE = 0xFFFFFFFF;
@@ -387,5 +393,49 @@ public final class VanillaStyle {
      */
     public static void drawMutedMark(GuiGraphics graphics, float x, float y, float size) {
         drawCross(graphics, x, y, size, RED);
+    }
+
+    /**
+     * The solid pixel chevron pointing down (the dropdown marker of a
+     * selectable row, like the rank row of the permissions panel).
+     */
+    public static void drawChevronDown(GuiGraphics graphics, float x, float y, float size, int color) {
+        boolean[][] grid = {
+                {true, true, true, true, true, true, true},
+                {false, true, true, true, true, true, false},
+                {false, false, true, true, true, false, false},
+                {false, false, false, true, false, false, false}
+        };
+        drawGrid(graphics, grid, x, y, size, color);
+    }
+
+    /**
+     * The pixel check mark (the confirm glyph of the save button).
+     */
+    public static void drawCheck(GuiGraphics graphics, float x, float y, float size, int color) {
+        boolean[][] grid = {
+                {true, false, false, false, false, false, false},
+                {false, true, false, false, false, false, true},
+                {false, false, true, false, false, true, false},
+                {false, false, false, true, true, false, false}
+        };
+        drawGrid(graphics, grid, x, y, size, color);
+    }
+
+    /**
+     * The little equalizer of a sound preview cell: three hard bars.
+     * The caller passes the bar heights in cell units (0..1 each) and
+     * the color - the idle cells draw a static trio, the playing one
+     * animates them.
+     */
+    public static void drawEqualizer(GuiGraphics graphics, float x, float y, float w, float h,
+                                      float a, float b, float c, int color) {
+        float barW = w * 0.22F;
+        float gap = w * 0.17F;
+        float heights[] = {a, b, c};
+        for (int i = 0; i < 3; i++) {
+            float barH = Math.max(h * 0.18F, h * heights[i]);
+            fill(graphics, x + i * (barW + gap), y + h - barH, barW, barH, color);
+        }
     }
 }

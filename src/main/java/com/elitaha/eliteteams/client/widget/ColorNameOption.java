@@ -132,6 +132,13 @@ public class ColorNameOption extends AbstractWidget {
     }
 
     @Override
+    public void playDownSound(net.minecraft.client.sounds.SoundManager soundManager) {
+        // The universal Tick click of the mod replaces the plain
+        // Minecraft UI click on the color row too (v1.7.0)
+        com.elitaha.eliteteams.client.gui.UiSounds.playClick();
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         // Only react to left clicks like a vanilla button.
         if (button != 0) {

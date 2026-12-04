@@ -270,6 +270,8 @@ public class JoinTeamScreen extends EliteScreen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         for (TeamCard card : this.cards) {
             if (matches(card.team()) && card.hovered(mouseX, mouseY)) {
+                // The universal Tick click of the mod on the team cards
+                UiSounds.playClick();
                 card.press();
                 return true;
             }
