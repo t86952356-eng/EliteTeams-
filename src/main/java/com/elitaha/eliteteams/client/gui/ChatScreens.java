@@ -10,11 +10,13 @@ import java.util.UUID;
  * requests, the settings and the invite screens) goes through here
  * and the player's local theme choice applies everywhere at once.
  *
- * The same gate routes the five menus that follow the chat design
- * (v1.7.0): the personal profile, the team settings, the leave-team
- * warning, the member profile and the member permissions each have a
- * complete Vanilla pixel rebuild, so picking the Vanilla design turns
- * the whole family classic while every other design keeps the modern
+ * The same gate routes the menus that follow the chat design: the
+ * five menus of v1.7.0 (the personal profile, the team settings, the
+ * leave-team warning, the member profile and the member permissions)
+ * and the four menus of v1.7.1 (the invite picker, the join requests,
+ * the team browser and the team creation form) each have a complete
+ * Vanilla pixel rebuild, so picking the Vanilla design turns the
+ * whole family classic while every other design keeps the modern
  * menus.
  */
 public final class ChatScreens {
@@ -68,5 +70,39 @@ public final class ChatScreens {
         return ChatThemes.current().vanillaLayout
                 ? new VanillaMemberPermissionsScreen(parent, memberId)
                 : new MemberPermissionsScreen(parent, memberId);
+    }
+
+    /**
+     * The invite picker of the team owner matching the selected chat
+     * design.
+     */
+    public static InviteScreen invite() {
+        return ChatThemes.current().vanillaLayout
+                ? new VanillaInviteScreen() : new InviteScreen();
+    }
+
+    /**
+     * The join-requests list of the team owner matching the selected
+     * chat design.
+     */
+    public static JoinRequestsScreen requests() {
+        return ChatThemes.current().vanillaLayout
+                ? new VanillaJoinRequestsScreen() : new JoinRequestsScreen();
+    }
+
+    /**
+     * The team browser matching the selected chat design.
+     */
+    public static JoinTeamScreen joinTeam() {
+        return ChatThemes.current().vanillaLayout
+                ? new VanillaJoinTeamScreen() : new JoinTeamScreen();
+    }
+
+    /**
+     * The team creation form matching the selected chat design.
+     */
+    public static CreateTeamScreen createTeam() {
+        return ChatThemes.current().vanillaLayout
+                ? new VanillaCreateTeamScreen() : new CreateTeamScreen();
     }
 }

@@ -24,15 +24,21 @@ import java.util.UUID;
  * reports the result on the screen.
  */
 public class InviteScreen extends EliteScreen {
-    private static final int WIDTH = 560;
-    private static final int HEIGHT = 380;
-    private static final float ROW_HEIGHT = 42.0F;
-    private static final float ROW_SPACING = 6.0F;
-    private static final float LIST_TOP = 66.0F;
-    private static final float LIST_BOTTOM = 316.0F;
+    // The list geometry, shared with the Vanilla pixel rebuild so the
+    // row hit-testing of the parent works on the very same rectangles
+    protected static final int WIDTH = 560;
+    protected static final int HEIGHT = 380;
+    protected static final float ROW_HEIGHT = 42.0F;
+    protected static final float ROW_SPACING = 6.0F;
+    protected static final float LIST_TOP = 66.0F;
+    protected static final float LIST_BOTTOM = 316.0F;
 
-    private final List<PlayerRow> rows = new ArrayList<>();
-    private float scrollOffset;
+    /** One selectable online player of the list (shared with the Vanilla rebuild). */
+    protected record PlayerRow(UUID id, String name) {
+    }
+
+    protected final List<PlayerRow> rows = new ArrayList<>();
+    protected float scrollOffset;
 
     public InviteScreen() {
         super(Component.literal("Invite Players"), WIDTH, HEIGHT);
@@ -40,6 +46,22 @@ public class InviteScreen extends EliteScreen {
 
     @Override
     protected void layout() {
+        buildRows();
+
+        this.addRenderableWidget(new ModernButton(
+                Math.round(this.panelX + ui(24.0F)),
+                Math.round(this.panelY + ui(HEIGHT - 24.0F - 26.0F)),
+                Math.round(ui(220.0F)), Math.round(ui(26.0F)),
+                Component.literal("Back"), button -> goBack())
+                .icon(Icons.Type.ARROW_LEFT));
+    }
+
+    /**
+     * Fills the row list: every online player except the owner and their
+     * own teammates, sorted by name. Shared by both designs so the child
+     * pixel screen lists exactly the same players.
+     */
+    protected void buildRows() {
         this.rows.clear();
         Minecraft minecraft = Minecraft.getInstance();
         UUID selfId = minecraft.player != null ? minecraft.player.getUUID() : null;
@@ -53,13 +75,6 @@ public class InviteScreen extends EliteScreen {
             }
             this.rows.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
         }
-
-        this.addRenderableWidget(new ModernButton(
-                Math.round(this.panelX + ui(24.0F)),
-                Math.round(this.panelY + ui(HEIGHT - 24.0F - 26.0F)),
-                Math.round(ui(220.0F)), Math.round(ui(26.0F)),
-                Component.literal("Back"), button -> goBack())
-                .icon(Icons.Type.ARROW_LEFT));
     }
 
     private static boolean isTeammate(UUID playerId) {
@@ -71,21 +86,18 @@ public class InviteScreen extends EliteScreen {
         return false;
     }
 
-    private void goBack() {
+    protected void goBack() {
         if (this.minecraft != null) {
             this.minecraft.setScreen(ChatScreens.chat());
         }
     }
 
-    private void invite(PlayerRow row) {
+    protected void invite(PlayerRow row) {
         PacketDistributor.sendToServer(TeamActionPayload.invite(row.id()));
         showStatus("Invitation sent to " + row.name() + ".", ModernTheme.GREEN);
     }
 
-    private record PlayerRow(UUID id, String name) {
-    }
-
-    private float contentHeight() {
+    protected float contentHeight() {
         return this.rows.size() * (ui(ROW_HEIGHT) + ui(ROW_SPACING)) - ui(ROW_SPACING);
     }
 
@@ -108,6 +120,8 @@ public class InviteScreen extends EliteScreen {
         for (PlayerRow row : this.rows) {
             if (mouseX >= rowX && mouseX <= rowX + rowW
                     && mouseY >= rowY && mouseY <= rowY + ui(ROW_HEIGHT)) {
+                // The universal Tick click of the mod on the player rows
+                UiSounds.playClick();
                 invite(row);
                 return true;
             }

@@ -42,7 +42,8 @@ public class PixelButton extends AbstractWidget {
     public enum Glyph {
         NONE,
         SEND,
-        CHECK
+        CHECK,
+        CROSS
     }
 
     /** The color families of the design: stone is the default. */
@@ -211,6 +212,10 @@ public class PixelButton extends AbstractWidget {
             cursorX += iconSize + spacing;
         } else if (this.glyph == Glyph.CHECK) {
             VanillaStyle.drawCheck(graphics, cursorX, y + (h - iconSize * 0.6F) * 0.5F,
+                    iconSize, color);
+            cursorX += iconSize + spacing;
+        } else if (this.glyph == Glyph.CROSS) {
+            VanillaStyle.drawCross(graphics, cursorX, y + (h - iconSize * 0.7F) * 0.5F,
                     iconSize, color);
             cursorX += iconSize + spacing;
         } else if (this.itemIcon != null) {

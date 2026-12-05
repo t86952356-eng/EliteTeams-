@@ -37,25 +37,27 @@ import java.util.List;
  * the chosen filter and the scroll position survive data refreshes.
  */
 public class JoinTeamScreen extends EliteScreen {
-    private static final int WIDTH = 680;
-    private static final int HEIGHT = 460;
-    private static final float CARD_HEIGHT = 64.0F;
-    private static final float CARD_SPACING = 8.0F;
-    private static final float LIST_TOP = 92.0F;
-    private static final float LIST_BOTTOM = 434.0F;
-    private static final float SCROLL_SPEED = 26.0F;
-    private static final long STAGGER_MS = 40L;
-    private static final long MAX_STAGGER_MS = 360L;
-    private static final long ENTRY_DURATION_MS = 260L;
-    private static final long BAR_DELAY_MS = 180L;
-    private static final long BAR_DURATION_MS = 380L;
+    protected static final int WIDTH = 680;
+    protected static final int HEIGHT = 460;
+    protected static final float CARD_HEIGHT = 64.0F;
+    protected static final float CARD_SPACING = 8.0F;
+    protected static final float LIST_TOP = 92.0F;
+    protected static final float LIST_BOTTOM = 434.0F;
+    protected static final float SCROLL_SPEED = 26.0F;
+    protected static final long STAGGER_MS = 40L;
+    protected static final long MAX_STAGGER_MS = 360L;
+    protected static final long ENTRY_DURATION_MS = 260L;
+    protected static final long BAR_DELAY_MS = 180L;
+    protected static final long BAR_DURATION_MS = 380L;
 
     private final List<TeamCard> cards = new ArrayList<>();
     private ModernEditBox searchBox;
-    private String searchText = "";
-    private int filterMode; // 0 = all, 1 = public, 2 = private
-    private float scrollOffset;
-    private long entryTime = -1L;
+    // The full browsing state, shared with the Vanilla pixel rebuild
+    // (the child swaps the widgets and the drawing, not the logic)
+    protected String searchText = "";
+    protected int filterMode; // 0 = all, 1 = public, 2 = private
+    protected float scrollOffset;
+    protected long entryTime = -1L;
 
     public JoinTeamScreen() {
         super(Component.literal("Join a Team"), WIDTH, HEIGHT);
@@ -155,7 +157,7 @@ public class JoinTeamScreen extends EliteScreen {
         }
     }
 
-    private void selectTeam(ClientTeamState.TeamInfo team) {
+    protected void selectTeam(ClientTeamState.TeamInfo team) {
         if (team.open()) {
             PacketDistributor.sendToServer(TeamActionPayload.joinPublic(team.id()));
         } else {
@@ -163,26 +165,26 @@ public class JoinTeamScreen extends EliteScreen {
         }
     }
 
-    private void selectFilter(int mode) {
+    protected void selectFilter(int mode) {
         this.filterMode = mode;
         this.scrollOffset = 0.0F;
         rebuild();
     }
 
-    private void clearFilters() {
+    protected void clearFilters() {
         this.searchText = "";
         this.filterMode = 0;
         this.scrollOffset = 0.0F;
         rebuild();
     }
 
-    private void openCreateScreen() {
+    protected void openCreateScreen() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new CreateTeamScreen());
+            this.minecraft.setScreen(ChatScreens.createTeam());
         }
     }
 
-    private void goBack() {
+    protected void goBack() {
         if (this.minecraft != null) {
             this.minecraft.setScreen(new TeamScreen());
         }
@@ -197,7 +199,7 @@ public class JoinTeamScreen extends EliteScreen {
     /**
      * Joinable teams first, then the fullest teams, then by name.
      */
-    private int compareTeams(ClientTeamState.TeamInfo a, ClientTeamState.TeamInfo b) {
+    protected int compareTeams(ClientTeamState.TeamInfo a, ClientTeamState.TeamInfo b) {
         boolean aBlocked = (a.members() >= ClientTeamState.maxMembers) || a.locked();
         boolean bBlocked = (b.members() >= ClientTeamState.maxMembers) || b.locked();
         if (aBlocked != bBlocked) {
@@ -210,7 +212,7 @@ public class JoinTeamScreen extends EliteScreen {
         return a.name().compareToIgnoreCase(b.name());
     }
 
-    private boolean matches(ClientTeamState.TeamInfo team) {
+    protected boolean matches(ClientTeamState.TeamInfo team) {
         if (!this.searchText.isEmpty()
                 && !team.name().toLowerCase().contains(this.searchText.toLowerCase())) {
             return false;
@@ -224,17 +226,22 @@ public class JoinTeamScreen extends EliteScreen {
         return true;
     }
 
-    private int visibleCount() {
+    /**
+     * Counts the teams passing the current search and filter - a pure
+     * function of the state, so the Vanilla pixel rebuild counts the very
+     * same list without needing the modern card widgets.
+     */
+    protected int visibleCount() {
         int count = 0;
-        for (TeamCard card : this.cards) {
-            if (matches(card.team())) {
+        for (ClientTeamState.TeamInfo team : ClientTeamState.TEAMS) {
+            if (matches(team)) {
                 count++;
             }
         }
         return count;
     }
 
-    private float contentHeight() {
+    protected float contentHeight() {
         int count = visibleCount();
         if (count == 0) {
             return 0.0F;
@@ -242,7 +249,7 @@ public class JoinTeamScreen extends EliteScreen {
         return count * (ui(CARD_HEIGHT) + ui(CARD_SPACING)) - ui(CARD_SPACING);
     }
 
-    private String subtitleText() {
+    protected String subtitleText() {
         int total = ClientTeamState.TEAMS.size();
         if (total == 0) {
             return "No teams on this server yet";
@@ -371,6 +378,14 @@ public class JoinTeamScreen extends EliteScreen {
     private static float easeOutClamp(float progress) {
         float t = Mth.clamp(progress, 0.0F, 1.0F);
         return 1.0F - (1.0F - t) * (1.0F - t);
+    }
+
+    /**
+     * The shared one-shot entrance easing of the list (the staggered rise
+     * and the member-bar fill), used by both designs.
+     */
+    protected static float easeOut(float progress) {
+        return easeOutClamp(progress);
     }
 
     private static int withAlpha(int color, float alpha) {

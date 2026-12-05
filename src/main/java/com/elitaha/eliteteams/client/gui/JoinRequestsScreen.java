@@ -14,12 +14,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * every pending request with smooth accept/reject buttons.
  */
 public class JoinRequestsScreen extends EliteScreen {
-    private static final int WIDTH = 560;
-    private static final int HEIGHT = 420;
-    private static final float ROW_HEIGHT = 44.0F;
-    private static final float ROW_SPACING = 8.0F;
-    private static final float LIST_TOP = 64.0F;
-    private static final float LIST_BOTTOM = 352.0F;
+    // The list geometry, shared with the Vanilla pixel rebuild so the
+    // buttons land on the very same rows
+    protected static final int WIDTH = 560;
+    protected static final int HEIGHT = 420;
+    protected static final float ROW_HEIGHT = 44.0F;
+    protected static final float ROW_SPACING = 8.0F;
+    protected static final float LIST_TOP = 64.0F;
+    protected static final float LIST_BOTTOM = 352.0F;
 
     public JoinRequestsScreen() {
         super(Component.literal("Join Requests"), WIDTH, HEIGHT);
@@ -72,7 +74,7 @@ public class JoinRequestsScreen extends EliteScreen {
                 .icon(Icons.Type.ARROW_LEFT));
     }
 
-    private void goBack() {
+    protected void goBack() {
         if (this.minecraft != null) {
             this.minecraft.setScreen(ChatScreens.chat());
         }

@@ -74,7 +74,7 @@ public class TeamScreen extends EliteScreen {
                 showStatus("Team creation is disabled on this server.", ModernTheme.RED);
                 return;
             }
-            this.minecraft.setScreen(new CreateTeamScreen());
+            this.minecraft.setScreen(ChatScreens.createTeam());
         }
     }
 

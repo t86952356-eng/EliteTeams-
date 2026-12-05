@@ -1,3 +1,13 @@
+# EliteTeams v1.7.1
+
+The second Vanilla batch: the four team-side menus join the classic family, system messages wear the team's color, and the reply strip gets a precision rebuild.
+
+## Changes
+
+- Picking the Vanilla design now rebuilds four more menus in the classic pixel style, while every other design keeps them modern: the invite picker (a stone groove of flat player cards with square pixel faces, the green Online mark and a pixel plus that turns green under the pointer), the join-requests list (flat stone cards behind the green Accept button with the pixel check and the red Reject button with the new pixel cross), the create-team form (a sunken name field with a gold frame while typing, a stone color row opening the beveled grid of the twenty team colors, three pixel switches and a green Create button with the pixel check) and the whole team browser (a stone groove of flat team cards carrying the team color as a hard side strip and a square monogram, the name in the team color, a sunken member bar that fills in the team color, the colored Public / Private / Full / Locked status word and an instant golden Join / Request hint, with the stone search field, three stone filter cells and the two pixel empty states). Everything keeps working exactly the same in both looks - the same lists, the same search and filters, the same sorting, the same actions and permission gates.
+- System messages (team announcements) now wear a light transparent veil of the team's own color in every chat design instead of the fixed violet tint, so the announcements follow the team color while staying clearly apart from the member messages. The purple System label stays.
+- The reply strip above the message box was rebuilt for precision in both looks. The Vanilla one is now the sunken twin of the message box with a short golden stripe marking the active reply mode, a dim "Replying to" label, the name in white and the preview in dim gray on one baseline, and a square raised stone cancel button sitting fully inside the strip with its pixel cross centered on whole pixels. The modern one carries a short quote marker in the theme's accent color and the same three-part sentence, with every edge snapped to whole pixels. The command suggestion panel floats above the new geometry in both screens.
+
 # EliteTeams v1.7.0
 
 The Vanilla look becomes the main theme of the mod: five more menus get the full classic Minecraft rebuild, one click sound rules them all, and system messages now stand apart.

@@ -60,11 +60,19 @@ public final class VanillaStyle {
     public static final int GREEN = 0xFF55FF55;
     public static final int AQUA = 0xFF55FFFF;
     // The purple of the System speaker of the announcements (the same
-    // tone the Vanilla chat theme entry carries) and the slightly
-    // violet-tinted stone of the system message plates - a touch apart
-    // from the member plates so announcements read at a glance
+    // tone the Vanilla chat theme entry carries)
     public static final int PURPLE = 0xFFAA55FF;
-    public static final int SYSTEM_PLATE = 0xFF3B3147;
+
+    /**
+     * The light transparent team-color veil of the system message
+     * backgrounds (v1.7.1): the announcements wear the team's own color
+     * at a low alpha over the conversation ground, so they read at a
+     * glance as the team's voice while staying clearly apart from the
+     * member plates - and the tint follows the team color everywhere.
+     */
+    public static int systemVeil(int teamColor) {
+        return (teamColor & 0x00FFFFFF) | 0x33000000;
+    }
 
     // Text tones
     public static final int WHITE = 0xFFFFFFFF;
@@ -437,5 +445,35 @@ public final class VanillaStyle {
             float barH = Math.max(h * 0.18F, h * heights[i]);
             fill(graphics, x + i * (barW + gap), y + h - barH, barW, barH, color);
         }
+    }
+
+    /**
+     * The solid pixel plus (the invitation affordance of the invite rows
+     * and the "create one" empty state of the team browser).
+     */
+    public static void drawPlus(GuiGraphics graphics, float x, float y, float size, int color) {
+        boolean[][] grid = {
+                {false, false, true, false, false},
+                {false, false, true, false, false},
+                {true, true, true, true, true},
+                {false, false, true, false, false},
+                {false, false, true, false, false}
+        };
+        drawGrid(graphics, grid, x, y, size, color);
+    }
+
+    /**
+     * The pixel magnifier of the "nothing matches" empty state of the
+     * team browser: a square lens ring with a diagonal handle.
+     */
+    public static void drawMagnifier(GuiGraphics graphics, float x, float y, float size, int color) {
+        boolean[][] grid = {
+                {true, true, true, false, false, false, false},
+                {true, false, true, false, false, false, false},
+                {true, true, true, false, false, false, false},
+                {false, false, false, true, true, false, false},
+                {false, false, false, false, true, true, true}
+        };
+        drawGrid(graphics, grid, x, y, size, color);
     }
 }

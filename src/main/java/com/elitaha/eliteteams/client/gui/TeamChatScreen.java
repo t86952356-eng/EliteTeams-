@@ -440,7 +440,7 @@ public class TeamChatScreen extends EliteScreen {
     protected void openRequests() {
         if (this.minecraft != null) {
             UiSounds.playMenu();
-            this.minecraft.setScreen(new JoinRequestsScreen());
+            this.minecraft.setScreen(ChatScreens.requests());
         }
     }
 
@@ -461,7 +461,7 @@ public class TeamChatScreen extends EliteScreen {
     protected void openInvite() {
         if (this.minecraft != null && selfCanInvite()) {
             UiSounds.playMenu();
-            this.minecraft.setScreen(new InviteScreen());
+            this.minecraft.setScreen(ChatScreens.invite());
         }
     }
 
@@ -1202,10 +1202,11 @@ public class TeamChatScreen extends EliteScreen {
         }
 
         // The bubble itself: own messages carry a light team tint, and
-        // system announcements carry a light tint of their purple label
-        // color so they read just a touch apart from member bubbles
+        // system announcements wear a light transparent veil of the
+        // team color (v1.7.1) so they read as the team's own voice, a
+        // touch apart from the member bubbles in every design
         int bubbleColor = layout.system()
-                ? ModernButton.blend(theme.bubbleIncoming, theme.systemLabel, 0.13F)
+                ? VanillaStyle.systemVeil(ClientTeamState.teamColor)
                 : layout.right()
                 ? ModernButton.blend(theme.bubbleIncoming, ClientTeamState.teamColor, 0.22F)
                 : theme.bubbleIncoming;
@@ -1560,7 +1561,7 @@ public class TeamChatScreen extends EliteScreen {
         // The panel floats above the input, above the reply bar too
         // when reply mode is active
         float panelBottom = this.replyTarget != null
-                ? inputTop - ui(24.0F) - ui(4.0F) : inputTop - ui(4.0F);
+                ? inputTop - ui(22.0F) - ui(4.0F) - ui(4.0F) : inputTop - ui(4.0F);
         float panelY = panelBottom - panelH;
 
         ModernGraphics.fillRoundRect(graphics, panelX, panelY, panelW, panelH,
@@ -1689,11 +1690,16 @@ public class TeamChatScreen extends EliteScreen {
     }
 
     /**
-     * The reply bar floating above the input while reply mode is active:
-     * a feather item at text size, "Replying to <name>" and the first
-     * words of the original message, with an X to cancel. The bar is
-     * dynamic: it grows with the sentence it quotes (up to the width of
-     * the message input box), so a short reply stays a short bar.
+     * The reply bar floating above the input while reply mode is active,
+     * redesigned for precision (v1.7.1): a quote strip carrying the
+     * theme accent as a short quote marker at its left edge, the
+     * feather item at text size, the dim "Replying to" label, the
+     * bright name and the dim preview of the first words of the
+     * original message on one baseline, and a round X to cancel with
+     * its own clear zone at the right end. The bar is dynamic: it grows
+     * with the sentence it quotes (up to the width of the message input
+     * box), so a short reply stays a short bar, and every edge snaps to
+     * whole pixels.
      */
     protected void renderReplyBar(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
         if (this.replyTarget == null) {
@@ -1701,47 +1707,54 @@ public class TeamChatScreen extends EliteScreen {
             return;
         }
         ChatTheme theme = ChatThemes.current();
-        float barX = chatLeft();
-        float barY = this.panelY + this.panelHeight - ui(44.0F) - ui(24.0F);
-        float barH = ui(20.0F);
+        float barX = Math.round(chatLeft());
+        float barH = ui(22.0F);
+        // The strip floats four pixels above the message box
+        float barY = Math.round(this.panelY + this.panelHeight - ui(44.0F) - barH - ui(4.0F));
 
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
         float iconSize = smallSize;
-        float textW = font.width("Replying to \"" + this.replyTarget.name() + "\"", smallSize);
+        // Left padding + quote marker + feather + gap + the quoted
+        // sentence + the clear margin and the X zone at the right end
+        float labelW = font.width("Replying to ", smallSize);
         float previewW = this.replyTarget.preview().isEmpty() ? 0.0F
                 : ui(2.0F) + font.width("(" + this.replyTarget.preview() + ")", smallSize);
-        // Left padding + feather + gap + quoted text + the X zone at the
-        // right end (the cancel circle and its clear margin)
-        float needed = ui(10.0F) + iconSize + ui(5.0F) + textW + previewW + ui(22.0F);
-        float barW = Math.min(needed, inputWidth());
+        float needed = ui(11.0F) + iconSize + ui(6.0F) + labelW
+                + font.width(this.replyTarget.name(), smallSize) + previewW + ui(22.0F);
+        float barW = Math.round(Math.min(needed, inputWidth()));
 
         ModernGraphics.fillRoundRect(graphics, barX, barY, barW, barH,
                 theme.replyBarRadius, theme.replyBarBg);
         ModernGraphics.strokeRoundRect(graphics, barX + 0.5F, barY + 0.5F, barW - 1.0F,
                 barH - 1.0F, Math.max(theme.replyBarRadius - 0.5F, 0.0F), ui(1.0F),
                 ModernButton.blend(theme.stroke, theme.accent, 0.5F));
+        // The quote marker: a short accent stripe at the left edge, the
+        // sign of the active reply mode
+        ModernGraphics.fillRoundRect(graphics, barX + ui(5.0F), barY + ui(5.0F), ui(3.0F),
+                barH - ui(10.0F), Math.min(ui(1.5F), theme.replyBarRadius), theme.accent);
 
-        float textBaseline = barY + barH * 0.5F + font.ascent(smallSize) * 0.5F;
+        float textBaseline = Math.round(barY + barH * 0.5F + font.ascent(smallSize) * 0.5F);
         // The feather item at the same size as the text, baseline-aligned
-        ItemIcons.draw(graphics, ItemIcons.FEATHER, barX + ui(10.0F),
+        ItemIcons.draw(graphics, ItemIcons.FEATHER, barX + ui(11.0F),
                 textBaseline - iconSize, iconSize, false, true);
-        float textX = barX + ui(10.0F) + iconSize + ui(5.0F);
+        float textX = barX + ui(11.0F) + iconSize + ui(6.0F);
 
-        // Clip the label so a very long name or preview never leaves the
-        // bar (the X button keeps its own clear zone at the right end)
-        float cancelX = barX + barW - ui(16.0F);
-        graphics.enableScissor((int) textX, (int) barY, (int) (cancelX - ui(6.0F)),
+        // Clip the sentence so a very long name or preview never leaves
+        // the bar (the X button keeps its own clear zone at the right end)
+        float cancelX = Math.round(barX + barW - ui(13.0F));
+        graphics.enableScissor((int) textX, (int) barY, (int) (cancelX - ui(8.0F)),
                 (int) (barY + barH));
-        float nameEnd = font.draw(graphics, "Replying to \"" + this.replyTarget.name() + "\"",
-                textX, textBaseline, smallSize, theme.textDim);
+        font.draw(graphics, "Replying to ", textX, textBaseline, smallSize, theme.labelHint);
+        float nameEnd = font.draw(graphics, this.replyTarget.name(),
+                textX + labelW, textBaseline, smallSize, theme.text);
         if (!this.replyTarget.preview().isEmpty()) {
             font.draw(graphics, "(" + this.replyTarget.preview() + ")",
                     nameEnd + ui(2.0F), textBaseline, smallSize, theme.labelHint);
         }
         graphics.disableScissor();
 
-        // The X that cancels reply mode
-        float cancelCy = barY + barH * 0.5F;
+        // The X that cancels reply mode, centered on the strip's axis
+        float cancelCy = Math.round(barY + barH * 0.5F);
         float[] rect = new float[]{cancelX - ui(9.0F), barY, ui(18.0F), barH};
         boolean hover = inside(rect, mouseX, mouseY);
         ModernGraphics.fillCircle(graphics, cancelX, cancelCy, ui(7.0F),

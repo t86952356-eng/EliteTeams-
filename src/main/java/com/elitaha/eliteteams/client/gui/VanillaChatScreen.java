@@ -612,10 +612,11 @@ public class VanillaChatScreen extends TeamChatScreen {
 
         // The plate: a pixel-round stone surface (the two-step staircase
         // corner cut) with a hard border; the own plates carry a light
-        // tint of the team color, and the system announcements carry
-        // their own slightly violet-tinted stone so they read apart from
-        // the member plates at a glance
-        int plateBody = layout.system() ? VanillaStyle.SYSTEM_PLATE
+        // tint of the team color, and the system announcements wear a
+        // light transparent veil of the team color (v1.7.1) so they read
+        // apart from the member plates at a glance while following the
+        // team's own color
+        int plateBody = layout.system() ? VanillaStyle.systemVeil(ClientTeamState.teamColor)
                 : layout.right() && member
                 ? ModernButton.blend(VanillaStyle.PLATE, ClientTeamState.teamColor, 0.22F)
                 : VanillaStyle.PLATE;
@@ -830,11 +831,16 @@ public class VanillaChatScreen extends TeamChatScreen {
     // ------------------------------------------------------------------
 
     /**
-     * The reply bar above the message box: a stone strip with a dim
-     * golden border, the feather item, "Replying to ..." with the first
-     * words of the original message, and the square cancel button with
-     * the pixel cross. Like the shared design the bar grows with the
-     * sentence it quotes, up to the width of the message box.
+     * The reply bar above the message box, redesigned for precision
+     * (v1.7.1): a sunken stone strip that exactly matches the message
+     * box below it, marked by a short gold accent stripe at its left
+     * edge (the sign of the active reply mode), carrying the feather
+     * item, the dim "Replying to" label, the white name and the dim
+     * preview on one baseline, and a square raised stone cancel button
+     * that lives fully inside the strip with its cross centered on
+     * whole pixels. Like the shared design the bar grows with the
+     * sentence it quotes, up to the width of the message box, and
+     * every coordinate snaps to whole pixels so the frame stays crisp.
      */
     @Override
     protected void renderReplyBar(GuiGraphics graphics, ModernFont font, int mouseX, int mouseY) {
@@ -842,53 +848,68 @@ public class VanillaChatScreen extends TeamChatScreen {
             this.replyCancelRect = null;
             return;
         }
-        float barX = chatLeft();
-        float barY = navY() - ui(24.0F) - ui(4.0F);
-        float barH = ui(20.0F);
+        float barX = Math.round(chatLeft());
+        float barH = ui(22.0F);
+        float barY = Math.round(navY() - barH - ui(4.0F));
 
         float smallSize = ModernTheme.fs(ModernTheme.FONT_SMALL);
         float iconSize = smallSize;
-        float textW = font.width("Replying to \"" + this.replyTarget.name() + "\"", smallSize);
+        // Left padding + gold stripe + feather + gap + the quoted
+        // sentence + the clear margin and the cancel square at the end
+        float labelW = font.width("Replying to ", smallSize);
         float previewW = this.replyTarget.preview().isEmpty() ? 0.0F
                 : ui(2.0F) + font.width("(" + this.replyTarget.preview() + ")", smallSize);
-        // Left padding + feather + gap + quoted text + the square
-        // cancel zone at the right end
-        float needed = ui(8.0F) + iconSize + ui(5.0F) + textW + previewW + ui(22.0F);
-        float barW = Math.min(needed, inputWidth());
+        float needed = ui(10.0F) + iconSize + ui(6.0F) + labelW
+                + font.width(this.replyTarget.name(), smallSize) + previewW + ui(22.0F);
+        float barW = Math.round(Math.min(needed, inputWidth()));
 
-        VanillaStyle.fill(graphics, barX, barY, barW, barH, VanillaStyle.INNER_2);
-        VanillaStyle.pixelBorder(graphics, barX, barY, barW, barH, VanillaStyle.GOLD_DARK);
-        VanillaStyle.bevel(graphics, barX + 1, barY + 1, barW - 2, barH - 2,
+        // The sunken strip, the twin of the message box below it
+        VanillaStyle.pixelBorder(graphics, barX, barY, barW, barH, VanillaStyle.BORDER);
+        VanillaStyle.fill(graphics, barX + 1.0F, barY + 1.0F, barW - 2.0F, barH - 2.0F,
+                VanillaStyle.INNER);
+        VanillaStyle.bevel(graphics, barX + 1.0F, barY + 1.0F, barW - 2.0F, barH - 2.0F,
                 VanillaStyle.BEVEL_DARK, 0xFF3F3F3F);
+        // The gold accent stripe: the mark of the active reply mode,
+        // inset from both edges of the left border
+        VanillaStyle.fill(graphics, barX + ui(5.0F), barY + ui(4.0F), ui(2.0F),
+                barH - ui(8.0F), VanillaStyle.GOLD);
 
-        float textBaseline = barY + barH * 0.5F + font.ascent(smallSize) * 0.5F;
-        ItemIcons.draw(graphics, ItemIcons.FEATHER, barX + ui(8.0F), textBaseline - iconSize,
+        float textBaseline = Math.round(barY + barH * 0.5F + font.ascent(smallSize) * 0.5F);
+        ItemIcons.draw(graphics, ItemIcons.FEATHER, barX + ui(10.0F), textBaseline - iconSize,
                 iconSize, false, false);
-        float textX = barX + ui(8.0F) + iconSize + ui(5.0F);
+        float textX = barX + ui(10.0F) + iconSize + ui(6.0F);
 
-        // Clip the label so a very long name or preview never leaves
-        // the bar (the cancel square keeps its own clear zone)
-        float cancelX = barX + barW - ui(18.0F);
+        // Clip the sentence so a very long name or preview never leaves
+        // the strip (the cancel square keeps its own clear zone)
+        float cancelW = ui(16.0F);
+        float cancelX = Math.round(barX + barW - cancelW - ui(3.0F));
         graphics.enableScissor(Math.round(textX), Math.round(barY),
                 Math.round(cancelX - ui(4.0F)), Math.round(barY + barH));
-        float nameEnd = font.drawWithShadow(graphics,
-                "Replying to \"" + this.replyTarget.name() + "\"", textX, textBaseline,
-                smallSize, VanillaStyle.GRAY);
+        font.drawWithShadow(graphics, "Replying to ", textX, textBaseline, smallSize,
+                VanillaStyle.GRAY_DIM);
+        float nameEnd = font.drawWithShadow(graphics, this.replyTarget.name(),
+                textX + labelW, textBaseline, smallSize, VanillaStyle.WHITE);
         if (!this.replyTarget.preview().isEmpty()) {
             font.drawWithShadow(graphics, "(" + this.replyTarget.preview() + ")",
                     nameEnd + ui(2.0F), textBaseline, smallSize, VanillaStyle.GRAY_DIM);
         }
         graphics.disableScissor();
 
-        // The square cancel button with the pixel cross
-        float[] rect = new float[]{cancelX, barY, ui(18.0F), barH};
+        // The square cancel button: a raised stone square fully inside
+        // the strip, its pixel cross centered on whole pixels and its
+        // body turning red under the pointer
+        float cancelY = Math.round(barY + (barH - cancelW) * 0.5F);
+        float[] rect = new float[]{cancelX - ui(2.0F), cancelY - ui(2.0F),
+                cancelW + ui(4.0F), cancelW + ui(4.0F)};
         boolean hover = inside(rect, mouseX, mouseY);
-        VanillaStyle.fill(graphics, cancelX, barY + 1.0F, ui(18.0F), barH - 2.0F,
-                hover ? 0xFF7A2020 : VanillaStyle.INNER);
-        VanillaStyle.pixelBorder(graphics, cancelX, barY + 1.0F, ui(18.0F), barH - 2.0F,
+        VanillaStyle.pixelBorder(graphics, cancelX, cancelY, cancelW, cancelW,
                 VanillaStyle.CARD_BORDER);
-        VanillaStyle.drawCross(graphics, cancelX + ui(4.5F), barY + barH * 0.5F - ui(4.5F),
-                ui(9.0F), hover ? VanillaStyle.WHITE : VanillaStyle.GRAY_DIM);
+        VanillaStyle.fill(graphics, cancelX + 1.0F, cancelY + 1.0F, cancelW - 2.0F,
+                cancelW - 2.0F, hover ? 0xFF7A2020 : VanillaStyle.INNER_2);
+        VanillaStyle.bevel(graphics, cancelX + 1.0F, cancelY + 1.0F, cancelW - 2.0F,
+                cancelW - 2.0F, VanillaStyle.BEVEL_LIGHT, VanillaStyle.BEVEL_DARK);
+        VanillaStyle.drawCross(graphics, cancelX + ui(4.0F), cancelY + ui(4.0F),
+                ui(8.0F), hover ? VanillaStyle.WHITE : VanillaStyle.GRAY);
         this.replyCancelRect = rect;
     }
 
@@ -914,7 +935,7 @@ public class VanillaChatScreen extends TeamChatScreen {
         // The panel floats above the input, above the reply bar too
         // when reply mode is active
         float panelBottom = this.replyTarget != null
-                ? navY() - ui(24.0F) - ui(4.0F) - ui(4.0F) : navY() - ui(4.0F);
+                ? navY() - ui(22.0F) - ui(4.0F) - ui(4.0F) - ui(4.0F) : navY() - ui(4.0F);
         float panelY = panelBottom - panelH;
 
         VanillaStyle.fill(graphics, panelX, panelY, panelW, panelH, 0xFF202020);

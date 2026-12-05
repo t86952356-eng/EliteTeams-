@@ -26,12 +26,14 @@ public class CreateTeamScreen extends EliteScreen {
     private static final int WIDTH = 640;
     private static final int HEIGHT = 440;
 
-    private String nameText = "";
-    private int selectedColor = 3;
-    private boolean openTeam = false;
-    private boolean disablePvp = true;
-    private boolean lockRequests = false;
-    private ColorNameOption colorOption;
+    // The full creation form state, shared with the Vanilla pixel rebuild
+    // (the child swaps the widgets and the drawing, not the logic)
+    protected String nameText = "";
+    protected int selectedColor = 3;
+    protected boolean openTeam = false;
+    protected boolean disablePvp = true;
+    protected boolean lockRequests = false;
+    protected ColorNameOption colorOption;
 
     public CreateTeamScreen() {
         super(Component.literal("Create Team"), WIDTH, HEIGHT);
@@ -134,7 +136,7 @@ public class CreateTeamScreen extends EliteScreen {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    private void attemptCreate() {
+    protected void attemptCreate() {
         String name = this.nameText == null ? "" : this.nameText.trim();
         if (name.isEmpty()) {
             showStatus("Type a team name first.", ModernTheme.RED);
@@ -148,7 +150,7 @@ public class CreateTeamScreen extends EliteScreen {
                 name, this.selectedColor, this.openTeam, this.disablePvp, this.lockRequests));
     }
 
-    private void goBack() {
+    protected void goBack() {
         if (this.minecraft != null) {
             this.minecraft.setScreen(new TeamScreen());
         }
